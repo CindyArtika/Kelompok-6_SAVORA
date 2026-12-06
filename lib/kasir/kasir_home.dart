@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'package:tubes_pemmob/services/menu_firestore_service.dart';
+import 'package:tubes_pemmob/kasir/menu_kasir.dart';
 class KasirHome extends StatefulWidget {
   const KasirHome({super.key});
 
@@ -15,6 +16,14 @@ class _KasirHomeState extends State<KasirHome> {
   static const Color muted = Color(0xFF758078);
 
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    MenuFirestoreService.initializeMenus().catchError((error) {
+      debugPrint('Gagal menyiapkan data menu: $error');
+    });
+  }
 
   // Empat tab Kasir, memakai gaya navbar custom milik Kepala Dapur.
   final List<String> _menuNames = ['Beranda', 'Menu', 'Transaksi', 'Riwayat'];
@@ -95,16 +104,17 @@ class _KasirHomeState extends State<KasirHome> {
           index: _selectedIndex,
           children: [
             _buildDashboard(),
-            _buildPlaceholder(
-              'Daftar Menu',
-              'Daftar minuman dan pastry yang dijual SAVORA.',
-              Icons.local_cafe_rounded,
+
+            MenuKasirPage(
+              header: _buildHeader(),
             ),
+
             _buildPlaceholder(
               'Transaksi Penjualan',
               'Pilih menu dan proses pesanan pelanggan.',
               Icons.shopping_bag_rounded,
             ),
+
             _buildPlaceholder(
               'Riwayat Transaksi',
               'Lihat transaksi penjualan yang sudah dilakukan.',
@@ -148,8 +158,9 @@ class _KasirHomeState extends State<KasirHome> {
               child: Image.asset(
                 'assets/images/Logo_savora.png',
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) =>
-                    const Icon(Icons.store_rounded, color: primary, size: 28),
+                  errorBuilder: (context, error, stackTrace) {
+                  return const Icon(Icons.store, size: 30, color: primary);
+                },
               ),
             ),
           ),
