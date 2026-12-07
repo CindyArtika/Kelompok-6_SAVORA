@@ -5,6 +5,7 @@ import 'package:tubes_pemmob/widgets/savora_loading.dart';
 import 'package:tubes_pemmob/admin/notification_admin.dart';
 import 'package:tubes_pemmob/admin/profile_admin.dart';
 import 'package:tubes_pemmob/admin/bahan_admin.dart';
+import 'package:tubes_pemmob/admin/laba_rugi_admin.dart';
 import 'package:tubes_pemmob/admin/resep_admin.dart';
 import 'pengadaan_admin.dart';
 
@@ -110,6 +111,7 @@ class _AdminHomeState extends State<AdminHome> {
       );
     }
 
+
     return Scaffold(
       backgroundColor: background,
       body: SafeArea(
@@ -119,10 +121,13 @@ class _AdminHomeState extends State<AdminHome> {
             ? const BahanAdmin()
             : _selectedIndex == 3
             ? const PengadaanAdmin()
+            : _selectedIndex == 4
+            ? const LabaRugiAdmin()
             : _buildOtherPage(),
       ),
       bottomNavigationBar: _buildBottomNavigation(),
     );
+
   }
 
   // ================= DASHBOARD =================
