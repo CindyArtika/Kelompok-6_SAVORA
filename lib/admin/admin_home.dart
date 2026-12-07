@@ -6,7 +6,7 @@ import 'package:tubes_pemmob/admin/notification_admin.dart';
 import 'package:tubes_pemmob/admin/profile_admin.dart';
 import 'package:tubes_pemmob/admin/bahan_admin.dart';
 import 'package:tubes_pemmob/admin/laba_rugi_admin.dart';
-
+import 'package:tubes_pemmob/admin/resep_admin.dart';
 import 'pengadaan_admin.dart';
 
 class AdminHome extends StatefulWidget {
@@ -1002,48 +1002,55 @@ class _AdminHomeState extends State<AdminHome> {
   // ================= OTHER PAGES =================
 
   Widget _buildOtherPage() {
-    return Column(
-      children: [
-        _buildHeader(),
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 90,
-                  height: 90,
-                  decoration: BoxDecoration(
-                    color: lightGreen,
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: Icon(
-                    _menuIcons[_selectedIndex],
-                    size: 45,
-                    color: primary,
-                  ),
+  return Column(
+    children: [
+      // Header hanya tampil selain halaman Resep
+      if (_selectedIndex != 2) _buildHeader(),
+
+      Expanded(
+        child: _selectedIndex == 2
+            ? const ResepAdmin()
+            : Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 90,
+                      height: 90,
+                      decoration: BoxDecoration(
+                        color: lightGreen,
+                        borderRadius: BorderRadius.circular(26),
+                      ),
+                      child: Icon(
+                        _menuIcons[_selectedIndex],
+                        size: 45,
+                        color: primary,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      _menuNames[_selectedIndex],
+                      style: const TextStyle(
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        color: primary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Halaman ini akan segera tersedia.',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: muted,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  _menuNames[_selectedIndex],
-                  style: const TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w800,
-                    color: primary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Halaman ini akan segera tersedia.',
-                  style: TextStyle(fontSize: 14, color: muted),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+              ),
+      ),
+    ],
+  );
+}
 
   // ================= SNACKBAR =================
 
@@ -1058,11 +1065,16 @@ class _AdminHomeState extends State<AdminHome> {
   }
 }
 
+// ================= NAVIGATION PAINTER =================
+
 class _NotchedNavPainter extends CustomPainter {
   final double selectedCenter;
   final Color color;
 
-  _NotchedNavPainter({required this.selectedCenter, required this.color});
+  _NotchedNavPainter({
+    required this.selectedCenter,
+    required this.color,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1079,7 +1091,6 @@ class _NotchedNavPainter extends CustomPainter {
     path.moveTo(0, top);
     path.lineTo(selectedCenter - notchWidth, top);
 
-    // Cekungan kiri
     path.cubicTo(
       selectedCenter - 35,
       top,
@@ -1089,7 +1100,6 @@ class _NotchedNavPainter extends CustomPainter {
       top + notchDepth,
     );
 
-    // Cekungan kanan
     path.cubicTo(
       selectedCenter + 35,
       top + notchDepth,
@@ -1104,7 +1114,12 @@ class _NotchedNavPainter extends CustomPainter {
     path.lineTo(0, size.height);
     path.close();
 
-    canvas.drawShadow(path, Colors.black.withValues(alpha: 0.22), 10, true);
+    canvas.drawShadow(
+      path,
+      Colors.black.withValues(alpha: 0.22),
+      10,
+      true,
+    );
 
     canvas.drawPath(path, paint);
   }
