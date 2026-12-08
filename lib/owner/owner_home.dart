@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:tubes_pemmob/widgets/savora_loading.dart';
 import 'package:tubes_pemmob/owner/notification_owner.dart';
 import 'package:tubes_pemmob/owner/profile_owner.dart';
+import 'package:tubes_pemmob/owner/bahan_owner.dart';
 
 class OwnerHome extends StatefulWidget {
   const OwnerHome({super.key});
@@ -32,7 +33,7 @@ class _OwnerHomeState extends State<OwnerHome> {
     'Beranda',
     'Persetujuan',
     'Laporan',
-    'Pengguna',
+    'Bahan',
     'Pengaturan',
   ];
 
@@ -40,10 +41,9 @@ class _OwnerHomeState extends State<OwnerHome> {
     Icons.home_rounded,
     Icons.fact_check_outlined,
     Icons.bar_chart_rounded,
-    Icons.people_outline_rounded,
+    Icons.inventory_2_outlined,
     Icons.settings_outlined,
   ];
-
   @override
   void initState() {
     super.initState();
@@ -61,7 +61,6 @@ class _OwnerHomeState extends State<OwnerHome> {
       _isLoading = false;
     });
   }
-
 
   void _changeTab(int index) {
     setState(() {
@@ -85,7 +84,9 @@ class _OwnerHomeState extends State<OwnerHome> {
       body: SafeArea(
         child: _selectedIndex == 0
             ? _buildDashboard()
-            : _buildOtherPage(),
+            : _selectedIndex == 3
+                ? const BahanOwnerPage()
+                : _buildOtherPage(),
       ),
       bottomNavigationBar: _buildBottomNavigation(),
     );
@@ -169,10 +170,7 @@ class _OwnerHomeState extends State<OwnerHome> {
   Widget _buildHeader() {
     return Container(
       margin: const EdgeInsets.fromLTRB(0, 10, 0, 8),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 12,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [
@@ -198,11 +196,7 @@ class _OwnerHomeState extends State<OwnerHome> {
                 'assets/images/Logo_savora.png',
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) {
-                  return const Icon(
-                    Icons.store,
-                    size: 30,
-                    color: primary,
-                  );
+                  return const Icon(Icons.store, size: 30, color: primary);
                 },
               ),
             ),
@@ -275,9 +269,7 @@ class _OwnerHomeState extends State<OwnerHome> {
             onTap: () {
               Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (context) => const ProfileOwner(),
-                ),
+                MaterialPageRoute(builder: (context) => const ProfileOwner()),
               );
             },
             child: const CircleAvatar(
@@ -286,11 +278,7 @@ class _OwnerHomeState extends State<OwnerHome> {
               child: CircleAvatar(
                 radius: 19,
                 backgroundColor: Colors.white,
-                child: Icon(
-                  Icons.person,
-                  color: primary,
-                  size: 25,
-                ),
+                child: Icon(Icons.person, color: primary, size: 25),
               ),
             ),
           ),
@@ -299,10 +287,7 @@ class _OwnerHomeState extends State<OwnerHome> {
     );
   }
 
-  Widget _headerIcon(
-    IconData icon, {
-    bool showDot = false,
-  }) {
+  Widget _headerIcon(IconData icon, {bool showDot = false}) {
     return Stack(
       children: [
         Container(
@@ -312,11 +297,7 @@ class _OwnerHomeState extends State<OwnerHome> {
             color: Color(0xFFEAF0EC),
             shape: BoxShape.circle,
           ),
-          child: Icon(
-            icon,
-            color: primary,
-            size: 25,
-          ),
+          child: Icon(icon, color: primary, size: 25),
         ),
         if (showDot)
           Positioned(
@@ -370,11 +351,7 @@ class _OwnerHomeState extends State<OwnerHome> {
               fit: BoxFit.contain,
               alignment: Alignment.centerRight,
               errorBuilder: (context, error, stackTrace) {
-                return const Icon(
-                  Icons.coffee,
-                  size: 115,
-                  color: primary,
-                );
+                return const Icon(Icons.coffee, size: 115, color: primary);
               },
             ),
           ),
@@ -407,11 +384,7 @@ class _OwnerHomeState extends State<OwnerHome> {
                 const SizedBox(height: 9),
                 const Text(
                   'Pantau stok dan kelola\npengadaan bahan dengan mudah.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: muted,
-                    height: 1.5,
-                  ),
+                  style: TextStyle(fontSize: 12, color: muted, height: 1.5),
                 ),
               ],
             ),
@@ -442,11 +415,7 @@ class _OwnerHomeState extends State<OwnerHome> {
         children: [
           const Row(
             children: [
-              Icon(
-                Icons.inventory_2_outlined,
-                color: primary,
-                size: 23,
-              ),
+              Icon(Icons.inventory_2_outlined, color: primary, size: 23),
               SizedBox(width: 9),
               Text(
                 'Ringkasan Outlet',
@@ -525,11 +494,7 @@ class _OwnerHomeState extends State<OwnerHome> {
               color: Colors.white.withValues(alpha: 0.7),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              icon,
-              color: iconColor,
-              size: 21,
-            ),
+            child: Icon(icon, color: iconColor, size: 21),
           ),
           const SizedBox(height: 10),
           Text(
@@ -554,10 +519,7 @@ class _OwnerHomeState extends State<OwnerHome> {
           Text(
             subtitle,
             maxLines: 2,
-            style: const TextStyle(
-              color: muted,
-              fontSize: 9,
-            ),
+            style: const TextStyle(color: muted, fontSize: 9),
           ),
         ],
       ),
@@ -567,15 +529,7 @@ class _OwnerHomeState extends State<OwnerHome> {
   // ================= TREN STOK BAHAN =================
 
   Widget _buildStockTrend() {
-    const days = [
-      'Sen',
-      'Sel',
-      'Rab',
-      'Kam',
-      'Jum',
-      'Sab',
-      'Min',
-    ];
+    const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
@@ -595,11 +549,7 @@ class _OwnerHomeState extends State<OwnerHome> {
         children: [
           const Row(
             children: [
-              Icon(
-                Icons.query_stats_rounded,
-                color: primary,
-                size: 23,
-              ),
+              Icon(Icons.query_stats_rounded, color: primary, size: 23),
               SizedBox(width: 9),
               Expanded(
                 child: Text(
@@ -625,9 +575,7 @@ class _OwnerHomeState extends State<OwnerHome> {
           SizedBox(
             height: 155,
             width: double.infinity,
-            child: CustomPaint(
-              painter: _StockChartPainter(),
-            ),
+            child: CustomPaint(painter: _StockChartPainter()),
           ),
           const SizedBox(height: 8),
           Row(
@@ -648,19 +596,12 @@ class _OwnerHomeState extends State<OwnerHome> {
           const SizedBox(height: 8),
           const Row(
             children: [
-              Icon(
-                Icons.info_outline,
-                color: muted,
-                size: 15,
-              ),
+              Icon(Icons.info_outline, color: muted, size: 15),
               SizedBox(width: 6),
               Expanded(
                 child: Text(
                   'Jumlah bahan dengan stok kritis setiap hari.',
-                  style: TextStyle(
-                    color: muted,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: muted, fontSize: 11),
                 ),
               ),
             ],
@@ -672,64 +613,61 @@ class _OwnerHomeState extends State<OwnerHome> {
 
   // ================= DAFTAR STOK KRITIS =================
 
- Widget _buildCriticalStock() {
-  final displayedStocks = _criticalStocks.take(2).toList();
+  Widget _buildCriticalStock() {
+    final displayedStocks = _criticalStocks.take(2).toList();
 
-  return Container(
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: [
-        BoxShadow(
-          color: primary.withValues(alpha: 0.05),
-          blurRadius: 12,
-          offset: const Offset(0, 4),
-        ),
-      ],
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Daftar Stok Kritis',
-                style: TextStyle(
-                  color: textColor,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            TextButton(
-              onPressed: () => _changeTab(1),
-              child: const Text(
-                'Lihat Semua',
-                style: TextStyle(
-                  color: primary,
-                  fontSize: 11,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        ...displayedStocks.asMap().entries.map((entry) {
-          final item = entry.value;
-          return Column(
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [
+          BoxShadow(
+            color: primary.withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              _stockItem(item['name']!, item['stock']!),
-              if (entry.key != displayedStocks.length - 1)
-                const Divider(color: Color(0xFFEDF0ED)),
+              const Expanded(
+                child: Text(
+                  'Daftar Stok Kritis',
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _changeTab(1),
+                child: const Text(
+                  'Lihat Semua',
+                  style: TextStyle(color: primary, fontSize: 11),
+                ),
+              ),
             ],
-          );
-        }),
-      ],
-    ),
-  );
-}
+          ),
+          const SizedBox(height: 8),
+          ...displayedStocks.asMap().entries.map((entry) {
+            final item = entry.value;
+            return Column(
+              children: [
+                _stockItem(item['name']!, item['stock']!),
+                if (entry.key != displayedStocks.length - 1)
+                  const Divider(color: Color(0xFFEDF0ED)),
+              ],
+            );
+          }),
+        ],
+      ),
+    );
+  }
 
   Widget _stockItem(String name, String stock) {
     return Padding(
@@ -765,19 +703,13 @@ class _OwnerHomeState extends State<OwnerHome> {
                 const SizedBox(height: 4),
                 Text(
                   'Sisa stok: $stock',
-                  style: const TextStyle(
-                    color: muted,
-                    fontSize: 11,
-                  ),
+                  style: const TextStyle(color: muted, fontSize: 11),
                 ),
               ],
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 6,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
               color: const Color(0xFFFFE8E5),
               borderRadius: BorderRadius.circular(20),
@@ -831,36 +763,21 @@ class _OwnerHomeState extends State<OwnerHome> {
                 onPressed: () => _changeTab(1),
                 child: const Text(
                   'Lihat Semua',
-                  style: TextStyle(
-                    color: primary,
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: primary, fontSize: 11),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          _poItem(
-            'PO-001',
-            'Pengadaan Susu UHT',
-            'Admin',
-          ),
+          _poItem('PO-001', 'Pengadaan Susu UHT', 'Admin'),
           const Divider(color: Color(0xFFEDF0ED)),
-          _poItem(
-            'PO-002',
-            'Pengadaan Biji Kopi',
-            'Admin',
-          ),
+          _poItem('PO-002', 'Pengadaan Biji Kopi', 'Admin'),
         ],
       ),
     );
   }
 
-  Widget _poItem(
-    String code,
-    String description,
-    String requester,
-  ) {
+  Widget _poItem(String code, String description, String requester) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -903,19 +820,13 @@ class _OwnerHomeState extends State<OwnerHome> {
                 const SizedBox(height: 3),
                 Text(
                   'Dibuat oleh $requester',
-                  style: const TextStyle(
-                    color: muted,
-                    fontSize: 10,
-                  ),
+                  style: const TextStyle(color: muted, fontSize: 10),
                 ),
               ],
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 9,
-              vertical: 6,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
             decoration: BoxDecoration(
               color: const Color(0xFFFFF1DE),
               borderRadius: BorderRadius.circular(20),
@@ -966,11 +877,7 @@ class _OwnerHomeState extends State<OwnerHome> {
               color: color,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Icon(
-              icon,
-              color: iconColor,
-              size: 26,
-            ),
+            child: Icon(icon, color: iconColor, size: 26),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -988,21 +895,12 @@ class _OwnerHomeState extends State<OwnerHome> {
                 const SizedBox(height: 5),
                 Text(
                   subtitle,
-                  style: const TextStyle(
-                    color: muted,
-                    fontSize: 11,
-                  ),
+                  style: const TextStyle(color: muted, fontSize: 11),
                 ),
               ],
             ),
           ),
-          Text(
-            time,
-            style: const TextStyle(
-              color: muted,
-              fontSize: 10,
-            ),
-          ),
+          Text(time, style: const TextStyle(color: muted, fontSize: 10)),
         ],
       ),
     );
@@ -1013,45 +911,45 @@ class _OwnerHomeState extends State<OwnerHome> {
   Widget _buildOtherPage() {
     return Column(
       children: [
-        _buildHeader(),
+        if (_selectedIndex != 3) _buildHeader(),
+
         Expanded(
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 90,
-                  height: 90,
-                  decoration: BoxDecoration(
-                    color: lightGreen,
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: Icon(
-                    _menuIcons[_selectedIndex],
-                    size: 45,
-                    color: primary,
+          child: _selectedIndex == 3
+              ? const BahanOwnerPage()
+              : Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 90,
+                        height: 90,
+                        decoration: BoxDecoration(
+                          color: lightGreen,
+                          borderRadius: BorderRadius.circular(26),
+                        ),
+                        child: Icon(
+                          _menuIcons[_selectedIndex],
+                          size: 45,
+                          color: primary,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        _menuNames[_selectedIndex],
+                        style: const TextStyle(
+                          fontSize: 25,
+                          fontWeight: FontWeight.w800,
+                          color: primary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'Halaman ini akan kita buat berikutnya.',
+                        style: TextStyle(fontSize: 14, color: muted),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  _menuNames[_selectedIndex],
-                  style: const TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w800,
-                    color: primary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Halaman ini akan kita buat berikutnya.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
       ],
     );
@@ -1073,8 +971,7 @@ class _OwnerHomeState extends State<OwnerHome> {
               onHorizontalDragEnd: (details) {
                 final velocity = details.primaryVelocity ?? 0;
 
-                if (velocity < -200 &&
-                    _selectedIndex < _menuNames.length - 1) {
+                if (velocity < -200 && _selectedIndex < _menuNames.length - 1) {
                   _changeTab(_selectedIndex + 1);
                 } else if (velocity > 200 && _selectedIndex > 0) {
                   _changeTab(_selectedIndex - 1);
@@ -1086,8 +983,7 @@ class _OwnerHomeState extends State<OwnerHome> {
                   Positioned.fill(
                     child: CustomPaint(
                       painter: _NotchedNavPainter(
-                        selectedCenter:
-                            itemWidth * (_selectedIndex + 0.5),
+                        selectedCenter: itemWidth * (_selectedIndex + 0.5),
                         color: primary,
                       ),
                     ),
@@ -1100,9 +996,7 @@ class _OwnerHomeState extends State<OwnerHome> {
                     child: Row(
                       children: List.generate(
                         _menuNames.length,
-                        (index) => Expanded(
-                          child: _buildNavItem(index),
-                        ),
+                        (index) => Expanded(child: _buildNavItem(index)),
                       ),
                     ),
                   ),
@@ -1150,11 +1044,7 @@ class _OwnerHomeState extends State<OwnerHome> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (!isSelected)
-              Icon(
-                _menuIcons[index],
-                color: Colors.white,
-                size: 23,
-              )
+              Icon(_menuIcons[index], color: Colors.white, size: 23)
             else
               const SizedBox(height: 23),
             const SizedBox(height: 5),
@@ -1205,22 +1095,13 @@ class _StockChartPainter extends CustomPainter {
       ..shader = const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [
-          Color(0x6639B66B),
-          Color(0x0039B66B),
-        ],
-      ).createShader(
-        Rect.fromLTWH(0, 0, chartWidth, chartHeight),
-      );
+        colors: [Color(0x6639B66B), Color(0x0039B66B)],
+      ).createShader(Rect.fromLTWH(0, 0, chartWidth, chartHeight));
 
     for (int i = 0; i < 4; i++) {
       final y = chartHeight * i / 3;
 
-      canvas.drawLine(
-        Offset(0, y),
-        Offset(chartWidth, y),
-        gridPaint,
-      );
+      canvas.drawLine(Offset(0, y), Offset(chartWidth, y), gridPaint);
     }
 
     final points = <Offset>[];
@@ -1232,8 +1113,7 @@ class _StockChartPainter extends CustomPainter {
       points.add(Offset(x, y));
     }
 
-    final linePath = Path()
-      ..moveTo(points.first.dx, points.first.dy);
+    final linePath = Path()..moveTo(points.first.dx, points.first.dy);
 
     for (int i = 1; i < points.length; i++) {
       final previous = points[i - 1];
@@ -1259,17 +1139,9 @@ class _StockChartPainter extends CustomPainter {
     canvas.drawPath(linePath, linePaint);
 
     for (final point in points) {
-      canvas.drawCircle(
-        point,
-        4.5,
-        Paint()..color = Colors.white,
-      );
+      canvas.drawCircle(point, 4.5, Paint()..color = Colors.white);
 
-      canvas.drawCircle(
-        point,
-        3.2,
-        Paint()..color = const Color(0xFF188344),
-      );
+      canvas.drawCircle(point, 3.2, Paint()..color = const Color(0xFF188344));
     }
   }
 
@@ -1285,10 +1157,7 @@ class _NotchedNavPainter extends CustomPainter {
   final double selectedCenter;
   final Color color;
 
-  _NotchedNavPainter({
-    required this.selectedCenter,
-    required this.color,
-  });
+  _NotchedNavPainter({required this.selectedCenter, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1328,12 +1197,7 @@ class _NotchedNavPainter extends CustomPainter {
     path.lineTo(0, size.height);
     path.close();
 
-    canvas.drawShadow(
-      path,
-      Colors.black.withValues(alpha: 0.22),
-      10,
-      true,
-    );
+    canvas.drawShadow(path, Colors.black.withValues(alpha: 0.22), 10, true);
 
     canvas.drawPath(path, paint);
   }
@@ -1348,10 +1212,7 @@ class _NotchedNavPainter extends CustomPainter {
 class AllCriticalStockPage extends StatelessWidget {
   final List<Map<String, String>> stocks;
 
-  const AllCriticalStockPage({
-    super.key,
-    required this.stocks,
-  });
+  const AllCriticalStockPage({super.key, required this.stocks});
 
   static const Color primary = Color(0xFF143C2D);
   static const Color textColor = Color(0xFF17212D);
@@ -1367,10 +1228,7 @@ class AllCriticalStockPage extends StatelessWidget {
         elevation: 0,
         title: const Text(
           'Daftar Stok Kritis',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 18,
-          ),
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
         ),
       ),
       body: ListView(
@@ -1378,10 +1236,7 @@ class AllCriticalStockPage extends StatelessWidget {
         children: [
           Text(
             '${stocks.length} bahan membutuhkan perhatian',
-            style: const TextStyle(
-              color: muted,
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: muted, fontSize: 13),
           ),
           const SizedBox(height: 16),
           ...stocks.map((item) {
@@ -1422,10 +1277,7 @@ class AllCriticalStockPage extends StatelessWidget {
                         const SizedBox(height: 5),
                         Text(
                           'Sisa stok: ${item['stock'] ?? '-'}',
-                          style: const TextStyle(
-                            color: muted,
-                            fontSize: 12,
-                          ),
+                          style: const TextStyle(color: muted, fontSize: 12),
                         ),
                       ],
                     ),
