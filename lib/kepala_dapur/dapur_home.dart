@@ -1163,6 +1163,8 @@ class _DapurHomeState extends State<DapurHome> {
     );
   }
 
+  // ================= NAVBAR PILL SOLID + ACTIVE ICON =================
+
   Widget _buildBottomNavigation() {
     return SafeArea(
       top: false,
@@ -1170,13 +1172,15 @@ class _DapurHomeState extends State<DapurHome> {
         height: 100,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final itemWidth = width / _menuNames.length;
+            const horizontalMargin = 18.0;
+            final navWidth = constraints.maxWidth - (horizontalMargin * 2);
+            final itemWidth = navWidth / _menuNames.length;
+            final selectedCenter =
+                horizontalMargin + itemWidth * (_selectedIndex + 0.5);
 
             return GestureDetector(
               onHorizontalDragEnd: (details) {
                 final velocity = details.primaryVelocity ?? 0;
-
                 if (velocity < -200 && _selectedIndex < _menuNames.length - 1) {
                   _changeTab(_selectedIndex + 1);
                 } else if (velocity > 200 && _selectedIndex > 0) {
@@ -1186,20 +1190,23 @@ class _DapurHomeState extends State<DapurHome> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
+                  // Pill lonjong hijau solid dengan cekungan di posisi ikon aktif.
                   Positioned.fill(
                     child: CustomPaint(
-                      painter: _NotchedNavPainter(
-                        selectedCenter: itemWidth * (_selectedIndex + 0.5),
+                      painter: _PillNotchNavPainter(
+                        selectedCenter: selectedCenter,
                         color: primary,
                       ),
                     ),
                   ),
 
+                  // Perilaku lama dipertahankan: tab aktif menampilkan teks,
+                  // sedangkan tab lain hanya menampilkan ikon.
                   Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 29,
-                    bottom: 0,
+                    left: horizontalMargin,
+                    right: horizontalMargin,
+                    top: 27,
+                    bottom: 8,
                     child: Row(
                       children: List.generate(
                         _menuNames.length,
@@ -1208,23 +1215,46 @@ class _DapurHomeState extends State<DapurHome> {
                     ),
                   ),
 
+                  // Ikon aktif mengambang dan bergerak dengan animasi lama.
                   AnimatedPositioned(
                     duration: const Duration(milliseconds: 400),
                     curve: Curves.easeOutBack,
-                    left: itemWidth * (_selectedIndex + 0.5) - 35,
+                    left: selectedCenter - 33,
                     top: 0,
-                    child: Container(
-                      width: 70,
-                      height: 70,
-                      decoration: const BoxDecoration(
-                        color: Color.fromARGB(255, 172, 214, 132),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Icon(
-                          _menuIcons[_selectedIndex],
-                          color: primary,
-                          size: 27,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 66,
+                        height: 66,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFB9DF8F),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFF7FFF0),
+                            width: 4,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              // Cahaya tipis hanya pada ikon aktif.
+                              color: const Color(0xFFB9DF8F)
+                                  .withValues(alpha: 0.20),
+                              blurRadius: 12,
+                              spreadRadius: 1,
+                              offset: const Offset(0, 2),
+                            ),
+                            BoxShadow(
+                              color: const Color(0xFF102F24)
+                                  .withValues(alpha: 0.18),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Icon(
+                            _menuIcons[_selectedIndex],
+                            color: primary,
+                            size: 27,
+                          ),
                         ),
                       ),
                     ),
@@ -1239,25 +1269,25 @@ class _DapurHomeState extends State<DapurHome> {
   }
 
   Widget _buildNavItem(int index) {
-    final bool isSelected = _selectedIndex == index;
+    final isSelected = _selectedIndex == index;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: () {
-        _changeTab(index);
-      },
+      onTap: () => _changeTab(index),
       child: SizedBox(
-        height: 70,
+        height: 68,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (!isSelected)
-              Icon(_menuIcons[index], color: Colors.white, size: 23)
+            if (isSelected)
+              const SizedBox(height: 23)
             else
-              const SizedBox(height: 23),
-
+              Icon(
+                _menuIcons[index],
+                color: Colors.white,
+                size: 22,
+              ),
             const SizedBox(height: 5),
-
             if (isSelected)
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 250),
@@ -1268,8 +1298,8 @@ class _DapurHomeState extends State<DapurHome> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -1280,60 +1310,77 @@ class _DapurHomeState extends State<DapurHome> {
   }
 }
 
-// ================= PAINTER NAVBAR =================
-
-class _NotchedNavPainter extends CustomPainter {
+// Pill lonjong dengan cekungan lembut untuk lingkaran ikon aktif.
+class _PillNotchNavPainter extends CustomPainter {
   final double selectedCenter;
   final Color color;
 
-  _NotchedNavPainter({required this.selectedCenter, required this.color});
+  const _PillNotchNavPainter({
+    required this.selectedCenter,
+    required this.color,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
+    const left = 18.0;
+    final right = size.width - 18.0;
+    const top = 24.0;
+    final bottom = size.height - 8.0;
+    const radius = 34.0;
+    const notchHalfWidth = 42.0;
+    const notchDepth = 31.0;
+
+    final center = selectedCenter.clamp(
+      left + radius + 2,
+      right - radius - 2,
+    );
+
+    final path = Path()
+      ..moveTo(left + radius, top)
+      ..lineTo(center - notchHalfWidth, top)
+      ..cubicTo(
+        center - 26, top,
+        center - 28, top + notchDepth,
+        center, top + notchDepth,
+      )
+      ..cubicTo(
+        center + 28, top + notchDepth,
+        center + 26, top,
+        center + notchHalfWidth, top,
+      )
+      ..lineTo(right - radius, top)
+      ..quadraticBezierTo(right, top, right, top + radius)
+      ..lineTo(right, bottom - radius)
+      ..quadraticBezierTo(right, bottom, right - radius, bottom)
+      ..lineTo(left + radius, bottom)
+      ..quadraticBezierTo(left, bottom, left, bottom - radius)
+      ..lineTo(left, top + radius)
+      ..quadraticBezierTo(left, top, left + radius, top)
+      ..close();
+
+    final fillPaint = Paint()
       ..color = color
       ..style = PaintingStyle.fill;
 
-    final path = Path();
-
-    const double top = 30;
-    const double notchWidth = 70;
-    const double notchDepth = 38;
-
-    path.moveTo(0, top);
-    path.lineTo(selectedCenter - notchWidth, top);
-
-    path.cubicTo(
-      selectedCenter - 35,
-      top,
-      selectedCenter - 35,
-      top + notchDepth,
-      selectedCenter,
-      top + notchDepth,
+    canvas.drawShadow(
+      path,
+      const Color(0xFF102F24).withValues(alpha: 0.20),
+      11,
+      true,
     );
+    canvas.drawPath(path, fillPaint);
 
-    path.cubicTo(
-      selectedCenter + 35,
-      top + notchDepth,
-      selectedCenter + 35,
-      top,
-      selectedCenter + notchWidth,
-      top,
-    );
-
-    path.lineTo(size.width, top);
-    path.lineTo(size.width, size.height);
-    path.lineTo(0, size.height);
-    path.close();
-
-    canvas.drawShadow(path, Colors.black.withValues(alpha: 0.22), 10, true);
-
-    canvas.drawPath(path, paint);
+    final edgePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.10)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawPath(path, edgePaint);
   }
 
   @override
-  bool shouldRepaint(covariant _NotchedNavPainter oldDelegate) {
+  bool shouldRepaint(covariant _PillNotchNavPainter oldDelegate) {
     return oldDelegate.selectedCenter != selectedCenter ||
         oldDelegate.color != color;
   }
 }
+

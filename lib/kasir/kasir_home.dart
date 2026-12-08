@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:tubes_pemmob/services/menu_firestore_service.dart';
-import 'package:tubes_pemmob/kasir/menu_kasir.dart';
+import 'transaksi_kasir.dart';
+import 'menu_kasir.dart';
+import 'rekap_kasir.dart';
+
 class KasirHome extends StatefulWidget {
   const KasirHome({super.key});
 
@@ -16,17 +20,31 @@ class _KasirHomeState extends State<KasirHome> {
   static const Color muted = Color(0xFF758078);
 
   int _selectedIndex = 0;
+  String? _selectedOrderId;
+  Map<String, dynamic>? _selectedOrderData;
+  int _detailRequestToken = 0;
 
   @override
   void initState() {
     super.initState();
+
+    _cashierOrdersStreamFuture = _loadCashierName().then((cashierName) {
+      return FirebaseFirestore.instance
+          .collection('orders')
+          .where('cashierName', isEqualTo: cashierName)
+          .snapshots();
+    });
+    _menusStream = FirebaseFirestore.instance
+        .collection('menus')
+        .snapshots();
+
     MenuFirestoreService.initializeMenus().catchError((error) {
       debugPrint('Gagal menyiapkan data menu: $error');
     });
   }
 
   // Empat tab Kasir, memakai gaya navbar custom milik Kepala Dapur.
-  final List<String> _menuNames = ['Beranda', 'Menu', 'Transaksi', 'Riwayat'];
+  final List<String> _menuNames = ['Beranda', 'Menu', 'Transaksi', 'Rekap'];
 
   final List<IconData> _menuIcons = [
     Icons.home_rounded,
@@ -35,31 +53,54 @@ class _KasirHomeState extends State<KasirHome> {
     Icons.receipt_long_rounded,
   ];
 
-  // Data contoh untuk tampilan. Belum terhubung ke Firestore.
-  final List<Map<String, String>> _recentTransactions = [
-    {
-      'code': 'TRX-00427',
-      'items': 'Latte • Croissant',
-      'total': 'Rp 48.000',
-      'time': '09:36 WIB',
-    },
-    {
-      'code': 'TRX-00426',
-      'items': 'Matcha Latte',
-      'total': 'Rp 32.000',
-      'time': '09:20 WIB',
-    },
-    {
-      'code': 'TRX-00425',
-      'items': 'Americano • Pain au Chocolat',
-      'total': 'Rp 55.000',
-      'time': '09:05 WIB',
-    },
-  ];
+  late final Future<Stream<QuerySnapshot<Map<String, dynamic>>>>
+      _cashierOrdersStreamFuture;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _menusStream;
+
+  Future<String> _loadCashierName() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw StateError('Sesi login kasir tidak ditemukan. Silakan login kembali.');
+    }
+
+    final profile = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .get();
+    final name = (profile.data()?['nama'] ?? '').toString().trim();
+
+    if (name.isEmpty) {
+      throw StateError('Nama kasir tidak ditemukan pada profil pengguna.');
+    }
+
+    return name;
+  }
 
   void _changeTab(int index) {
     if (index < 0 || index >= _menuNames.length) return;
     setState(() => _selectedIndex = index);
+  }
+
+  void _openTransactionDetail(Map<String, dynamic> transaction) {
+    final orderId = (transaction['orderId'] ?? transaction['_documentId'] ?? '')
+        .toString();
+
+    if (orderId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nomor transaksi tidak tersedia.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _selectedIndex = 2;
+      _selectedOrderId = orderId;
+      _selectedOrderData = Map<String, dynamic>.from(transaction);
+      _detailRequestToken++;
+    });
   }
 
   Future<void> _logout() async {
@@ -109,16 +150,14 @@ class _KasirHomeState extends State<KasirHome> {
               header: _buildHeader(),
             ),
 
-            _buildPlaceholder(
-              'Transaksi Penjualan',
-              'Pilih menu dan proses pesanan pelanggan.',
-              Icons.shopping_bag_rounded,
+            TransaksiKasirPage(
+              header: _buildHeader(),
+              selectedOrderId: _selectedOrderId,
+              selectedOrderData: _selectedOrderData,
+              detailRequestToken: _detailRequestToken,
             ),
-
-            _buildPlaceholder(
-              'Riwayat Transaksi',
-              'Lihat transaksi penjualan yang sudah dilakukan.',
-              Icons.receipt_long_rounded,
+            RekapKasirPage(
+              header: _buildHeader(),
             ),
           ],
         ),
@@ -130,7 +169,7 @@ class _KasirHomeState extends State<KasirHome> {
   // Header mengikuti gaya header DapurHome, tombol profil diganti logout.
   Widget _buildHeader() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      margin: const EdgeInsets.fromLTRB(18, 14, 18, 10),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -210,25 +249,255 @@ class _KasirHomeState extends State<KasirHome> {
       children: [
         _buildHeader(),
         Expanded(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 26),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildGreeting(),
-                const SizedBox(height: 17),
-                _buildSummary(),
-                const SizedBox(height: 16),
-                _buildQuickActions(),
-                const SizedBox(height: 20),
-                _buildRecentTransactions(),
-              ],
-            ),
+          child: FutureBuilder<Stream<QuerySnapshot<Map<String, dynamic>>>>(
+            future: _cashierOrdersStreamFuture,
+            builder: (context, streamSnapshot) {
+              if (streamSnapshot.hasError) {
+                return _buildDashboardMessage(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'Gagal memuat profil kasir',
+                  message:
+                      'Nama kasir tidak dapat diambil dari Firestore.\n${streamSnapshot.error}',
+                );
+              }
+
+              if (streamSnapshot.connectionState == ConnectionState.waiting ||
+                  !streamSnapshot.hasData) {
+                return const Center(
+                  child: CircularProgressIndicator(color: primary),
+                );
+              }
+
+              return _buildDashboardOrders(streamSnapshot.data!);
+            },
           ),
         ),
       ],
     );
+  }
+
+  Widget _buildDashboardOrders(
+    Stream<QuerySnapshot<Map<String, dynamic>>> cashierOrdersStream,
+  ) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: cashierOrdersStream,
+      builder: (context, orderSnapshot) {
+        if (orderSnapshot.hasError) {
+          return _buildDashboardMessage(
+            icon: Icons.cloud_off_outlined,
+            title: 'Gagal memuat dashboard',
+            message:
+                'Periksa koneksi internet dan aturan akses Firestore.\n${orderSnapshot.error}',
+          );
+        }
+
+        if (orderSnapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: primary),
+          );
+        }
+
+        final List<QueryDocumentSnapshot<Map<String, dynamic>>> allOrders =
+            orderSnapshot.data?.docs ??
+                <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+        allOrders.sort((a, b) {
+          final dateA = _orderDate(a.data());
+          final dateB = _orderDate(b.data());
+          if (dateA == null && dateB == null) return 0;
+          if (dateA == null) return 1;
+          if (dateB == null) return -1;
+          return dateB.compareTo(dateA);
+        });
+
+        final now = DateTime.now();
+        final todayStart = DateTime(now.year, now.month, now.day);
+        final tomorrowStart = todayStart.add(const Duration(days: 1));
+
+        final todayOrders = allOrders.where((document) {
+          final date = _orderDate(document.data());
+          return date != null &&
+              !date.isBefore(todayStart) &&
+              date.isBefore(tomorrowStart);
+        }).toList();
+
+        final paidToday = todayOrders.where((document) {
+          return _isPaidStatus(
+            (document.data()['status'] ?? '').toString(),
+          );
+        }).toList();
+
+        final totalRevenue = paidToday.fold<int>(
+          0,
+          (total, document) => total + _orderAmount(document.data()),
+        );
+        final recentOrders = allOrders.take(3).map((document) {
+          return <String, dynamic>{
+            ...document.data(),
+            '_documentId': document.id,
+          };
+        }).toList();
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _menusStream,
+          builder: (context, menuSnapshot) {
+            final menus = menuSnapshot.data?.docs ?? [];
+            final availableMenus = menus.where((document) {
+              return (document.data()['status'] ?? '')
+                      .toString()
+                      .toLowerCase() ==
+                  'tersedia';
+            }).length;
+            final soldOutMenus = menus.where((document) {
+              return (document.data()['status'] ?? '')
+                      .toString()
+                      .toLowerCase() ==
+                  'habis';
+            }).length;
+
+            return _buildDashboardContent(
+              totalTransactions: todayOrders.length,
+              totalRevenue: totalRevenue,
+              completedOrders: paidToday.length,
+              availableMenus: availableMenus,
+              soldOutMenus: soldOutMenus,
+              recentTransactions: recentOrders,
+              menuError: menuSnapshot.hasError,
+              menuLoading: menuSnapshot.connectionState == ConnectionState.waiting,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildDashboardContent({
+    required int totalTransactions,
+    required int totalRevenue,
+    required int completedOrders,
+    required int availableMenus,
+    required int soldOutMenus,
+    required List<Map<String, dynamic>> recentTransactions,
+    required bool menuError,
+    required bool menuLoading,
+  }) {
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildGreeting(),
+          const SizedBox(height: 17),
+          _buildSummary(
+            totalTransactions: totalTransactions,
+            totalRevenue: totalRevenue,
+            completedOrders: completedOrders,
+            availableMenus: availableMenus,
+            soldOutMenus: soldOutMenus,
+            menuError: menuError,
+            menuLoading: menuLoading,
+          ),
+          const SizedBox(height: 16),
+          _buildQuickActions(),
+          const SizedBox(height: 20),
+          _buildRecentTransactions(recentTransactions),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDashboardMessage({
+    required IconData icon,
+    required String title,
+    required String message,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: primary, size: 42),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: const TextStyle(
+                color: primary,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: muted,
+                fontSize: 11,
+                height: 1.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  DateTime? _orderDate(Map<String, dynamic> data) {
+    final value = data['createdAt'] ?? data['date'];
+    if (value is Timestamp) return value.toDate().toLocal();
+    if (value is DateTime) return value.toLocal();
+    if (value is String) return DateTime.tryParse(value)?.toLocal();
+    return null;
+  }
+
+  bool _isPaidStatus(String status) {
+    switch (status.toLowerCase()) {
+      case 'paid':
+      case 'lunas':
+      case 'completed':
+      case 'success':
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  int _orderAmount(Map<String, dynamic> data) {
+    final value = data['totalAmount'];
+    return value is num ? value.toInt() : int.tryParse('$value') ?? 0;
+  }
+
+  String _formatOrderTime(Map<String, dynamic> data) {
+    final date = _orderDate(data);
+    if (date == null) return '--:--';
+    final hour = date.hour.toString().padLeft(2, '0');
+    final minute = date.minute.toString().padLeft(2, '0');
+    return '$hour:$minute WIB';
+  }
+
+  String _orderItemsLabel(Map<String, dynamic> data) {
+    final rawItems = data['items'];
+    if (rawItems is! List || rawItems.isEmpty) {
+      return 'Detail menu tidak tersedia';
+    }
+
+    final items = rawItems.whereType<Map>().toList();
+    if (items.isEmpty) return 'Detail menu tidak tersedia';
+
+    final labels = items.take(2).map((item) {
+      final name = (item['name'] ?? 'Menu').toString();
+      final quantity = item['quantity'];
+      if (quantity is num && quantity > 1) {
+        return '$name x${quantity.toInt()}';
+      }
+      return name;
+    }).toList();
+
+    if (items.length > 2) {
+      labels.add('+${items.length - 2} menu lainnya');
+    }
+    return labels.join(' • ');
   }
 
   Widget _buildGreeting() {
@@ -362,7 +631,15 @@ class _KasirHomeState extends State<KasirHome> {
     return '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]} ${now.year}';
   }
 
-  Widget _buildSummary() {
+  Widget _buildSummary({
+    required int totalTransactions,
+    required int totalRevenue,
+    required int completedOrders,
+    required int availableMenus,
+    required int soldOutMenus,
+    required bool menuError,
+    required bool menuLoading,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -381,8 +658,8 @@ class _KasirHomeState extends State<KasirHome> {
               child: _summaryCard(
                 icon: Icons.shopping_cart_outlined,
                 title: 'Total Transaksi',
-                value: '24',
-                subtitle: 'Transaksi hari ini',
+                value: '$totalTransactions',
+                subtitle: 'Pesanan hari ini',
                 iconColor: const Color(0xFF26764A),
                 cardColor: const Color(0xFFEAF4EA),
               ),
@@ -392,8 +669,8 @@ class _KasirHomeState extends State<KasirHome> {
               child: _summaryCard(
                 icon: Icons.payments_outlined,
                 title: 'Total Pendapatan',
-                value: 'Rp 1,24 jt',
-                subtitle: 'Pendapatan hari ini',
+                value: _formatRupiahCompact(totalRevenue),
+                subtitle: 'Dari transaksi lunas',
                 iconColor: const Color(0xFF26764A),
                 cardColor: const Color(0xFFEAF4EA),
               ),
@@ -407,8 +684,8 @@ class _KasirHomeState extends State<KasirHome> {
               child: _summaryCard(
                 icon: Icons.check_circle_outline_rounded,
                 title: 'Pesanan Selesai',
-                value: '22',
-                subtitle: 'Pesanan diproses',
+                value: '$completedOrders',
+                subtitle: 'Pembayaran berhasil',
                 iconColor: const Color(0xFF26764A),
                 cardColor: const Color(0xFFEAF4EA),
               ),
@@ -418,21 +695,44 @@ class _KasirHomeState extends State<KasirHome> {
               child: _summaryCard(
                 icon: Icons.local_cafe_outlined,
                 title: 'Status Menu',
-                value: '18 tersedia',
-                subtitle: '2 menu habis',
-                iconColor: const Color(0xFFB87538),
-                cardColor: const Color(0xFFFFF1E5),
+                value: (menuError || menuLoading)
+                    ? '—'
+                    : '$availableMenus tersedia',
+                subtitle: menuError
+                    ? 'Data menu tidak dapat dimuat'
+                    : menuLoading
+                        ? 'Memuat data menu...'
+                        : '$soldOutMenus menu habis',
+                iconColor: soldOutMenus > 0
+                    ? const Color(0xFFB87538)
+                    : const Color(0xFF26764A),
+                cardColor: soldOutMenus > 0
+                    ? const Color(0xFFFFF1E5)
+                    : const Color(0xFFEAF4EA),
               ),
             ),
           ],
         ),
         const SizedBox(height: 7),
         const Text(
-          '* Angka di atas merupakan data contoh tampilan.',
+          '* Ringkasan diperbarui otomatis dari Firestore.',
           style: TextStyle(color: muted, fontSize: 9),
         ),
       ],
     );
+  }
+
+  String _formatRupiahCompact(int value) {
+    if (value >= 1000000000) {
+      return 'Rp ${(value / 1000000000).toStringAsFixed(2)} M';
+    }
+    if (value >= 1000000) {
+      return 'Rp ${(value / 1000000).toStringAsFixed(2)} jt';
+    }
+    if (value >= 1000) {
+      return 'Rp ${(value / 1000).toStringAsFixed(0)} rb';
+    }
+    return 'Rp $value';
   }
 
   Widget _summaryCard({
@@ -511,7 +811,7 @@ class _KasirHomeState extends State<KasirHome> {
       children: [
         Expanded(
           child: _quickAction(
-            title: 'Buat Transaksi',
+            title: 'Lihat Transaksi',
             icon: Icons.point_of_sale_rounded,
             filled: true,
             onTap: () => _changeTab(2),
@@ -580,7 +880,9 @@ class _KasirHomeState extends State<KasirHome> {
     );
   }
 
-  Widget _buildRecentTransactions() {
+  Widget _buildRecentTransactions(
+    List<Map<String, dynamic>> transactions,
+  ) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -609,7 +911,12 @@ class _KasirHomeState extends State<KasirHome> {
                 ),
               ),
               TextButton(
-                onPressed: () => _changeTab(3),
+                onPressed: () => _changeTab(2),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(88, 40),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
                 child: const Text(
                   'Lihat Semua',
                   style: TextStyle(
@@ -622,150 +929,122 @@ class _KasirHomeState extends State<KasirHome> {
             ],
           ),
           const SizedBox(height: 5),
-          ..._recentTransactions.asMap().entries.map((entry) {
-            final item = entry.value;
-            return Column(
-              children: [
-                _transactionItem(item),
-                if (entry.key != _recentTransactions.length - 1)
-                  const Divider(
-                    color: Color(0xFFF0F2EF),
-                    height: 1,
-                    indent: 58,
-                  ),
-              ],
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _transactionItem(Map<String, String> item) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 45,
-            height: 45,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF3E9),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(
-              Icons.local_cafe_rounded,
-              color: primary,
-              size: 23,
-            ),
-          ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item['code']!,
-                  style: const TextStyle(
-                    color: textColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  item['items']!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 10),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                item['total']!,
-                style: const TextStyle(
-                  color: primary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                ),
+          if (transactions.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 22),
+              child: Text(
+                'Belum ada transaksi.',
+                style: TextStyle(color: muted, fontSize: 11),
               ),
-              const SizedBox(height: 4),
-              Text(
-                item['time']!,
-                style: const TextStyle(color: muted, fontSize: 9),
-              ),
-            ],
-          ),
-          const Icon(
-            Icons.chevron_right_rounded,
-            color: Color(0xFF9BA49D),
-            size: 20,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPlaceholder(String title, String description, IconData icon) {
-    return Column(
-      children: [
-        _buildHeader(),
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+            )
+          else
+            ...transactions.asMap().entries.map((entry) {
+              return Column(
                 children: [
-                  Container(
-                    width: 86,
-                    height: 86,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE5F0E8),
-                      borderRadius: BorderRadius.circular(26),
+                  _transactionItem(entry.value),
+                  if (entry.key != transactions.length - 1)
+                    const Divider(
+                      color: Color(0xFFF0F2EF),
+                      height: 1,
+                      indent: 58,
                     ),
-                    child: Icon(icon, color: primary, size: 42),
-                  ),
-                  const SizedBox(height: 17),
+                ],
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _transactionItem(Map<String, dynamic> item) {
+    final documentId = (item['orderId'] ?? item['_documentId'] ?? '').toString();
+    final orderLabel = documentId.isEmpty
+        ? 'Transaksi'
+        : documentId.length > 18
+            ? '${documentId.substring(0, 18)}…'
+            : documentId;
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _openTransactionDetail(item),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+          child: Row(
+            children: [
+              Container(
+                width: 45,
+                height: 45,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF3E9),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.local_cafe_rounded,
+                  color: primary,
+                  size: 23,
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      orderLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: textColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _orderItemsLabel(item),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: muted, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
                   Text(
-                    title,
+                    _formatRupiahCompact(_orderAmount(item)),
                     style: const TextStyle(
                       color: primary,
-                      fontSize: 20,
+                      fontSize: 12,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 7),
+                  const SizedBox(height: 4),
                   Text(
-                    description,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: muted,
-                      fontSize: 12,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text(
-                    'Halaman ini akan kita buat pada tahap berikutnya.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: muted, fontSize: 10),
+                    _formatOrderTime(item),
+                    style: const TextStyle(color: muted, fontSize: 9),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(width: 2),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Color(0xFF9BA49D),
+                size: 20,
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 
-  // ================= NAVBAR: SAMA DENGAN KEPALA DAPUR =================
+  // ================= NAVBAR PILL SOLID + ACTIVE ICON =================
 
   Widget _buildBottomNavigation() {
     return SafeArea(
@@ -774,8 +1053,11 @@ class _KasirHomeState extends State<KasirHome> {
         height: 100,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final width = constraints.maxWidth;
-            final itemWidth = width / _menuNames.length;
+            const horizontalMargin = 18.0;
+            final navWidth = constraints.maxWidth - (horizontalMargin * 2);
+            final itemWidth = navWidth / _menuNames.length;
+            final selectedCenter =
+                horizontalMargin + itemWidth * (_selectedIndex + 0.5);
 
             return GestureDetector(
               onHorizontalDragEnd: (details) {
@@ -789,19 +1071,23 @@ class _KasirHomeState extends State<KasirHome> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
+                  // Pill lonjong hijau solid dengan cekungan di posisi ikon aktif.
                   Positioned.fill(
                     child: CustomPaint(
-                      painter: _NotchedNavPainter(
-                        selectedCenter: itemWidth * (_selectedIndex + 0.5),
+                      painter: _PillNotchNavPainter(
+                        selectedCenter: selectedCenter,
                         color: primary,
                       ),
                     ),
                   ),
+
+                  // Perilaku lama dipertahankan: tab aktif menampilkan teks,
+                  // sedangkan tab lain hanya menampilkan ikon.
                   Positioned(
-                    left: 0,
-                    right: 0,
-                    top: 29,
-                    bottom: 0,
+                    left: horizontalMargin,
+                    right: horizontalMargin,
+                    top: 27,
+                    bottom: 8,
                     child: Row(
                       children: List.generate(
                         _menuNames.length,
@@ -809,23 +1095,47 @@ class _KasirHomeState extends State<KasirHome> {
                       ),
                     ),
                   ),
+
+                  // Ikon aktif mengambang dan bergerak dengan animasi lama.
                   AnimatedPositioned(
                     duration: const Duration(milliseconds: 400),
                     curve: Curves.easeOutBack,
-                    left: itemWidth * (_selectedIndex + 0.5) - 35,
+                    left: selectedCenter - 33,
                     top: 0,
-                    child: Container(
-                      width: 70,
-                      height: 70,
-                      decoration: const BoxDecoration(
-                        color: Color.fromARGB(255, 172, 214, 132),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Center(
-                        child: Icon(
-                          _menuIcons[_selectedIndex],
-                          color: primary,
-                          size: 27,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 66,
+                        height: 66,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFB9DF8F),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFF7FFF0),
+                            width: 4,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              // Cahaya tipis hanya pada ikon aktif.
+                              color: const Color(0xFFB9DF8F)
+                                  .withValues(alpha: 0.20),
+                              blurRadius: 12,
+                              spreadRadius: 1,
+                              offset: const Offset(0, 2),
+                            ),
+                            BoxShadow(
+                              color: const Color(0xFF102F24)
+                                  .withValues(alpha: 0.18),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Icon(
+                            _menuIcons[_selectedIndex],
+                            color: primary,
+                            size: 27,
+                          ),
                         ),
                       ),
                     ),
@@ -840,19 +1150,24 @@ class _KasirHomeState extends State<KasirHome> {
   }
 
   Widget _buildNavItem(int index) {
-    final bool isSelected = _selectedIndex == index;
+    final isSelected = _selectedIndex == index;
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _changeTab(index),
       child: SizedBox(
-        height: 70,
+        height: 68,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (!isSelected)
-              Icon(_menuIcons[index], color: Colors.white, size: 23)
+            if (isSelected)
+              const SizedBox(height: 23)
             else
-              const SizedBox(height: 23),
+              Icon(
+                _menuIcons[index],
+                color: Colors.white,
+                size: 22,
+              ),
             const SizedBox(height: 5),
             if (isSelected)
               AnimatedOpacity(
@@ -864,8 +1179,8 @@ class _KasirHomeState extends State<KasirHome> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -876,54 +1191,77 @@ class _KasirHomeState extends State<KasirHome> {
   }
 }
 
-// Painter navbar disalin mengikuti bentuk notch pada DapurHome.
-class _NotchedNavPainter extends CustomPainter {
+// Pill lonjong dengan cekungan lembut untuk lingkaran ikon aktif.
+class _PillNotchNavPainter extends CustomPainter {
   final double selectedCenter;
   final Color color;
 
-  _NotchedNavPainter({required this.selectedCenter, required this.color});
+  const _PillNotchNavPainter({
+    required this.selectedCenter,
+    required this.color,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
+    const left = 18.0;
+    final right = size.width - 18.0;
+    const top = 24.0;
+    final bottom = size.height - 8.0;
+    const radius = 34.0;
+    const notchHalfWidth = 42.0;
+    const notchDepth = 31.0;
+
+    final center = selectedCenter.clamp(
+      left + radius + 2,
+      right - radius - 2,
+    );
+
+    final path = Path()
+      ..moveTo(left + radius, top)
+      ..lineTo(center - notchHalfWidth, top)
+      ..cubicTo(
+        center - 26, top,
+        center - 28, top + notchDepth,
+        center, top + notchDepth,
+      )
+      ..cubicTo(
+        center + 28, top + notchDepth,
+        center + 26, top,
+        center + notchHalfWidth, top,
+      )
+      ..lineTo(right - radius, top)
+      ..quadraticBezierTo(right, top, right, top + radius)
+      ..lineTo(right, bottom - radius)
+      ..quadraticBezierTo(right, bottom, right - radius, bottom)
+      ..lineTo(left + radius, bottom)
+      ..quadraticBezierTo(left, bottom, left, bottom - radius)
+      ..lineTo(left, top + radius)
+      ..quadraticBezierTo(left, top, left + radius, top)
+      ..close();
+
+    final fillPaint = Paint()
       ..color = color
       ..style = PaintingStyle.fill;
 
-    final path = Path();
-    const double top = 30;
-    const double notchWidth = 70;
-    const double notchDepth = 38;
-
-    path.moveTo(0, top);
-    path.lineTo(selectedCenter - notchWidth, top);
-    path.cubicTo(
-      selectedCenter - 35,
-      top,
-      selectedCenter - 35,
-      top + notchDepth,
-      selectedCenter,
-      top + notchDepth,
+    canvas.drawShadow(
+      path,
+      const Color(0xFF102F24).withValues(alpha: 0.20),
+      11,
+      true,
     );
-    path.cubicTo(
-      selectedCenter + 35,
-      top + notchDepth,
-      selectedCenter + 35,
-      top,
-      selectedCenter + notchWidth,
-      top,
-    );
-    path.lineTo(size.width, top);
-    path.lineTo(size.width, size.height);
-    path.lineTo(0, size.height);
-    path.close();
+    canvas.drawPath(path, fillPaint);
 
-    canvas.drawShadow(path, Colors.black.withValues(alpha: 0.22), 10, true);
-    canvas.drawPath(path, paint);
+    final edgePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.10)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawPath(path, edgePaint);
   }
 
   @override
-  bool shouldRepaint(covariant _NotchedNavPainter oldDelegate) {
+  bool shouldRepaint(covariant _PillNotchNavPainter oldDelegate) {
     return oldDelegate.selectedCenter != selectedCenter ||
         oldDelegate.color != color;
   }
 }
+

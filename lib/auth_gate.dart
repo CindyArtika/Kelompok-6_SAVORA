@@ -1,7 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-
+import 'package:tubes_pemmob/kasir/kasir_home.dart';
 import 'package:tubes_pemmob/intro_splash_screen.dart';
 import 'package:tubes_pemmob/widgets/savora_loading.dart';
 import 'package:tubes_pemmob/services/firestore_services.dart';
@@ -9,7 +9,6 @@ import 'package:tubes_pemmob/admin/admin_home.dart';
 import 'package:tubes_pemmob/owner/owner_home.dart';
 import 'package:tubes_pemmob/kepala_dapur/dapur_home.dart';
 import 'package:tubes_pemmob/splash_screen.dart';
-import 'package:tubes_pemmob/kasir/kasir_home.dart';
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});

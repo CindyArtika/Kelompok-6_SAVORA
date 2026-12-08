@@ -1,10 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-/// Halaman pencatatan Laba & Rugi Admin SAVORA.
-/// Collection Firestore: financial_transactions
-/// Dokumen: type (income/expense), amount (number), category (string),
-/// description (string), date (Timestamp), createdAt (Timestamp).
 class LabaRugiAdmin extends StatefulWidget {
   const LabaRugiAdmin({super.key});
 
@@ -14,7 +10,6 @@ class LabaRugiAdmin extends StatefulWidget {
 
 class _LabaRugiAdminState extends State<LabaRugiAdmin> {
   static const Color primary = Color(0xFF143C2D);
-  static const Color background = Color(0xFFF4F8F5);
   static const Color muted = Color(0xFF758078);
   static const Color incomeColor = Color(0xFF27804B);
   static const Color expenseColor = Color(0xFFC75A48);
@@ -270,7 +265,7 @@ Future<void> _showTransactionForm({
 
                     _fieldLabel('Kategori'),
                     DropdownButtonFormField<String>(
-                      value: category,
+                      initialValue: category,
                       decoration: _inputDecoration('Pilih kategori'),
                       items: categories.map((e) {
                         return DropdownMenuItem(
@@ -395,19 +390,17 @@ Future<void> _showTransactionForm({
                                   .doc(id)
                                   .update(transactionData);
                             }
-
                             if (!mounted) return;
+                           if (!mounted || !sheetContext.mounted) return;
+                              Navigator.pop(sheetContext);
 
-                            Navigator.pop(sheetContext);
-
-                            _message(
-                              id == null
-                                  ? 'Transaksi berhasil ditambahkan.'
-                                  : 'Transaksi berhasil diperbarui.',
-                            );
+                              _message(
+                                id == null
+                                    ? 'Transaksi berhasil ditambahkan.'
+                                    : 'Transaksi berhasil diperbarui.',
+                              );
                           } catch (e) {
                             if (!mounted) return;
-
                             _message(
                               'Gagal menyimpan transaksi: $e',
                             );
@@ -471,8 +464,12 @@ Future<void> _showTransactionForm({
         if (snapshot.hasError) return _stateMessage(Icons.cloud_off_outlined, 'Gagal memuat transaksi', 'Periksa koneksi dan izin Firestore.\n${snapshot.error}');
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: primary));
         final docs = _filtered(snapshot.data?.docs ?? []);
-        final income = docs.where((d) => d.data()['type'] == 'income').fold<double>(0, (sum, d) => sum + _amount(d.data()));
-        final expense = docs.where((d) => d.data()['type'] == 'expense').fold<double>(0, (sum, d) => sum + _amount(d.data()));
+        final income = docs
+    .where((d) => d.data()['type'] == 'income')
+    .fold<double>(0, (total, d) => total + _amount(d.data()));
+    final expense = docs
+    .where((d) => d.data()['type'] == 'expense')
+    .fold<double>(0, (total, d) => total + _amount(d.data()));
         final profit = income - expense;
         final margin = income == 0 ? 0.0 : profit / income * 100;
         return RefreshIndicator(color: primary, onRefresh: () async { await _transactions.get(const GetOptions(source: Source.server)); }, child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 28), children: [
