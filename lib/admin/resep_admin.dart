@@ -29,19 +29,40 @@ class _ResepAdminState extends State<ResepAdmin> {
   final List<Map<String, dynamic>> _drinks = [
     {
       'name': 'Es Teh Manis',
-      'ingredients': ['1 kantong teh celup', '200 ml air panas', '2 sdm gula pasir', 'Es batu secukupnya'],
-      'steps': ['Seduh teh dengan air panas selama 3–5 menit.', 'Masukkan gula, lalu aduk hingga larut.', 'Tuang ke gelas berisi es batu dan sajikan.'],
-      'imageUrl': 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500',
+      'ingredients': [
+        '1 kantong teh celup',
+        '200 ml air panas',
+        '2 sdm gula pasir',
+        'Es batu secukupnya',
+      ],
+      'steps': [
+        'Seduh teh dengan air panas selama 3–5 menit.',
+        'Masukkan gula, lalu aduk hingga larut.',
+        'Tuang ke gelas berisi es batu dan sajikan.',
+      ],
+      'imageUrl':
+          'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=500',
       'category': 'Teh',
       'price': 8000,
-      'description': 'Teh pilihan dengan rasa manis dan menyegarkan, disajikan dingin.',
+      'description':
+          'Teh pilihan dengan rasa manis dan menyegarkan, disajikan dingin.',
       'available': true,
       'icon': Icons.local_cafe,
     },
     {
       'name': 'Lemon Tea',
-      'ingredients': ['1 kantong teh celup', '200 ml air panas', '2 irisan lemon', '2 sdm madu atau gula', 'Es batu secukupnya'],
-      'steps': ['Seduh teh selama 3–5 menit, lalu dinginkan.', 'Tambahkan madu atau gula dan aduk rata.', 'Masukkan irisan lemon dan es batu, lalu sajikan.'],
+      'ingredients': [
+        '1 kantong teh celup',
+        '200 ml air panas',
+        '2 irisan lemon',
+        '2 sdm madu atau gula',
+        'Es batu secukupnya',
+      ],
+      'steps': [
+        'Seduh teh selama 3–5 menit, lalu dinginkan.',
+        'Tambahkan madu atau gula dan aduk rata.',
+        'Masukkan irisan lemon dan es batu, lalu sajikan.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Menu_Minuman/lemon_tea.png',
       'category': 'Teh',
@@ -52,20 +73,41 @@ class _ResepAdminState extends State<ResepAdmin> {
     },
     {
       'name': 'Kopi Susu Gula Aren',
-      'ingredients': ['1 shot espresso (30 ml)', '150 ml susu segar', '25 ml sirup gula aren', 'Es batu secukupnya'],
-      'steps': ['Tuangkan sirup gula aren ke dasar gelas.', 'Tambahkan es batu dan susu segar.', 'Tuangkan espresso perlahan di atas susu.', 'Aduk sebelum diminum.'],
+      'ingredients': [
+        '1 shot espresso (30 ml)',
+        '150 ml susu segar',
+        '25 ml sirup gula aren',
+        'Es batu secukupnya',
+      ],
+      'steps': [
+        'Tuangkan sirup gula aren ke dasar gelas.',
+        'Tambahkan es batu dan susu segar.',
+        'Tuangkan espresso perlahan di atas susu.',
+        'Aduk sebelum diminum.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Menu_Minuman/Kopi_Susu_Aren.png',
       'category': 'Kopi',
       'price': 18000,
-      'description': 'Espresso, susu segar, dan gula aren dengan rasa yang seimbang.',
+      'description':
+          'Espresso, susu segar, dan gula aren dengan rasa yang seimbang.',
       'available': true,
       'icon': Icons.coffee,
     },
     {
       'name': 'Cappuccino',
-      'ingredients': ['1 shot espresso (30 ml)', '100 ml susu segar', 'Busa susu secukupnya', 'Bubuk cokelat (opsional)'],
-      'steps': ['Seduh espresso ke dalam cangkir.', 'Panaskan dan steam susu hingga menghasilkan foam lembut.', 'Tuangkan susu ke espresso.', 'Tambahkan sedikit bubuk cokelat jika suka.'],
+      'ingredients': [
+        '1 shot espresso (30 ml)',
+        '100 ml susu segar',
+        'Busa susu secukupnya',
+        'Bubuk cokelat (opsional)',
+      ],
+      'steps': [
+        'Seduh espresso ke dalam cangkir.',
+        'Panaskan dan steam susu hingga menghasilkan foam lembut.',
+        'Tuangkan susu ke espresso.',
+        'Tambahkan sedikit bubuk cokelat jika suka.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Menu_Minuman/Iced_Cappuccino.png',
       'category': 'Kopi',
@@ -76,8 +118,19 @@ class _ResepAdminState extends State<ResepAdmin> {
     },
     {
       'name': 'Matcha Latte',
-      'ingredients': ['2 sdt bubuk matcha', '30 ml air hangat', '150 ml susu segar', 'Es batu secukupnya', 'Pemanis sesuai selera'],
-      'steps': ['Ayak bubuk matcha agar tidak menggumpal.', 'Tuangkan air hangat, lalu kocok hingga larut dan berbusa.', 'Masukkan es batu dan susu ke gelas.', 'Tuangkan matcha, tambahkan pemanis, lalu sajikan.'],
+      'ingredients': [
+        '2 sdt bubuk matcha',
+        '30 ml air hangat',
+        '150 ml susu segar',
+        'Es batu secukupnya',
+        'Pemanis sesuai selera',
+      ],
+      'steps': [
+        'Ayak bubuk matcha agar tidak menggumpal.',
+        'Tuangkan air hangat, lalu kocok hingga larut dan berbusa.',
+        'Masukkan es batu dan susu ke gelas.',
+        'Tuangkan matcha, tambahkan pemanis, lalu sajikan.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Menu_Minuman/macha_latte.png',
       'category': 'Non-Kopi',
@@ -88,8 +141,18 @@ class _ResepAdminState extends State<ResepAdmin> {
     },
     {
       'name': 'Jus Jeruk',
-      'ingredients': ['3 buah jeruk manis', '100 ml air matang', 'Es batu secukupnya', 'Madu atau gula sesuai selera'],
-      'steps': ['Cuci jeruk, kupas, lalu pisahkan bijinya.', 'Masukkan jeruk dan air ke blender.', 'Tambahkan madu atau gula sesuai selera, lalu blender.', 'Saring bila perlu, tuang ke gelas, dan sajikan dengan es.'],
+      'ingredients': [
+        '3 buah jeruk manis',
+        '100 ml air matang',
+        'Es batu secukupnya',
+        'Madu atau gula sesuai selera',
+      ],
+      'steps': [
+        'Cuci jeruk, kupas, lalu pisahkan bijinya.',
+        'Masukkan jeruk dan air ke blender.',
+        'Tambahkan madu atau gula sesuai selera, lalu blender.',
+        'Saring bila perlu, tuang ke gelas, dan sajikan dengan es.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Menu_Minuman/Fresh_Orange.png',
       'category': 'Jus',
@@ -118,7 +181,8 @@ class _ResepAdminState extends State<ResepAdmin> {
       'assetPath': 'assets/images/Menu_Minuman/americano.png',
       'category': 'Kopi',
       'price': 16000,
-      'description': 'Espresso dengan tambahan air, bercita rasa kopi yang ringan.',
+      'description':
+          'Espresso dengan tambahan air, bercita rasa kopi yang ringan.',
       'available': true,
       'icon': Icons.coffee,
     },
@@ -266,7 +330,7 @@ class _ResepAdminState extends State<ResepAdmin> {
       'available': true,
       'icon': Icons.emoji_food_beverage,
     },
-     {
+    {
       'name': 'fresh orange',
       'ingredients': [],
       'steps': [],
@@ -376,20 +440,33 @@ class _ResepAdminState extends State<ResepAdmin> {
     },
     {
       'name': 'Brownies',
-      'ingredients': ['100 gram brownies siap saji', 'Cokelat leleh secukupnya', 'Topping sesuai selera'],
-      'steps': ['Siapkan brownies pada piring saji.', 'Hangatkan sebentar bila diinginkan.', 'Tambahkan cokelat leleh atau topping, lalu sajikan.'],
+      'ingredients': [
+        '100 gram brownies siap saji',
+        'Cokelat leleh secukupnya',
+        'Topping sesuai selera',
+      ],
+      'steps': [
+        'Siapkan brownies pada piring saji.',
+        'Hangatkan sebentar bila diinginkan.',
+        'Tambahkan cokelat leleh atau topping, lalu sajikan.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Pastry/brownies.png',
       'category': 'Pastry',
       'price': 16000,
-      'description': 'Brownies cokelat dengan tekstur lembut dan rasa cokelat yang kaya.',
+      'description':
+          'Brownies cokelat dengan tekstur lembut dan rasa cokelat yang kaya.',
       'available': true,
       'icon': Icons.bakery_dining,
     },
     {
       'name': 'Butter Croissant',
       'ingredients': ['1 buah butter croissant', '10 gram butter (opsional)'],
-      'steps': ['Panaskan oven sekitar 160–170°C.', 'Panggang croissant selama 3–5 menit hingga hangat dan renyah.', 'Sajikan selagi hangat.'],
+      'steps': [
+        'Panaskan oven sekitar 160–170°C.',
+        'Panggang croissant selama 3–5 menit hingga hangat dan renyah.',
+        'Sajikan selagi hangat.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Pastry/butter_croissant.png',
       'category': 'Pastry',
@@ -401,7 +478,11 @@ class _ResepAdminState extends State<ResepAdmin> {
     {
       'name': 'Cheese Danish',
       'ingredients': ['1 buah cheese danish', 'Cream cheese secukupnya'],
-      'steps': ['Siapkan cheese danish.', 'Hangatkan dalam oven selama 3–5 menit jika diinginkan.', 'Sajikan selagi hangat.'],
+      'steps': [
+        'Siapkan cheese danish.',
+        'Hangatkan dalam oven selama 3–5 menit jika diinginkan.',
+        'Sajikan selagi hangat.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Pastry/cheese_danish.png',
       'category': 'Pastry',
@@ -413,7 +494,11 @@ class _ResepAdminState extends State<ResepAdmin> {
     {
       'name': 'Chocolate Croissant',
       'ingredients': ['1 buah chocolate croissant'],
-      'steps': ['Panaskan oven sekitar 160–170°C.', 'Panggang selama 3–5 menit hingga hangat.', 'Sajikan selagi hangat.'],
+      'steps': [
+        'Panaskan oven sekitar 160–170°C.',
+        'Panggang selama 3–5 menit hingga hangat.',
+        'Sajikan selagi hangat.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Pastry/chocolate_croissant.png',
       'category': 'Pastry',
@@ -425,31 +510,47 @@ class _ResepAdminState extends State<ResepAdmin> {
     {
       'name': 'Chocolate Danish',
       'ingredients': ['1 buah chocolate danish'],
-      'steps': ['Siapkan chocolate danish.', 'Hangatkan dalam oven selama 3–5 menit jika diinginkan.', 'Sajikan selagi hangat.'],
+      'steps': [
+        'Siapkan chocolate danish.',
+        'Hangatkan dalam oven selama 3–5 menit jika diinginkan.',
+        'Sajikan selagi hangat.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Pastry/chocolate_danish.png',
       'category': 'Pastry',
       'price': 20000,
-      'description': 'Pastry berlapis dengan isian cokelat yang manis dan lembut.',
+      'description':
+          'Pastry berlapis dengan isian cokelat yang manis dan lembut.',
       'available': true,
       'icon': Icons.bakery_dining,
     },
     {
       'name': 'Cinnamon Roll',
-      'ingredients': ['1 buah cinnamon roll', 'Glaze atau gula halus secukupnya'],
-      'steps': ['Siapkan cinnamon roll.', 'Hangatkan selama 2–3 menit.', 'Tambahkan glaze atau gula halus, lalu sajikan.'],
+      'ingredients': [
+        '1 buah cinnamon roll',
+        'Glaze atau gula halus secukupnya',
+      ],
+      'steps': [
+        'Siapkan cinnamon roll.',
+        'Hangatkan selama 2–3 menit.',
+        'Tambahkan glaze atau gula halus, lalu sajikan.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Pastry/cinnamon_roll.png',
       'category': 'Pastry',
       'price': 18000,
-      'description': 'Roti gulung dengan aroma kayu manis dan rasa manis yang khas.',
+      'description':
+          'Roti gulung dengan aroma kayu manis dan rasa manis yang khas.',
       'available': true,
       'icon': Icons.bakery_dining,
     },
     {
       'name': 'Cookies',
       'ingredients': ['2–3 keping cookies'],
-      'steps': ['Siapkan cookies di piring saji.', 'Sajikan langsung bersama minuman favorit.'],
+      'steps': [
+        'Siapkan cookies di piring saji.',
+        'Sajikan langsung bersama minuman favorit.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Pastry/cookies.png',
       'category': 'Pastry',
@@ -461,19 +562,28 @@ class _ResepAdminState extends State<ResepAdmin> {
     {
       'name': 'Muffin',
       'ingredients': ['1 buah muffin'],
-      'steps': ['Siapkan muffin di piring saji.', 'Hangatkan sebentar jika diinginkan.', 'Sajikan.'],
+      'steps': [
+        'Siapkan muffin di piring saji.',
+        'Hangatkan sebentar jika diinginkan.',
+        'Sajikan.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Pastry/muffin.png',
       'category': 'Pastry',
       'price': 15000,
-      'description': 'Muffin lembut dengan rasa manis yang cocok sebagai camilan.',
+      'description':
+          'Muffin lembut dengan rasa manis yang cocok sebagai camilan.',
       'available': true,
       'icon': Icons.bakery_dining,
     },
     {
       'name': 'Pain au Chocolat',
       'ingredients': ['1 buah pain au chocolat'],
-      'steps': ['Panaskan oven sekitar 160–170°C.', 'Panggang selama 3–5 menit hingga hangat.', 'Sajikan selagi hangat.'],
+      'steps': [
+        'Panaskan oven sekitar 160–170°C.',
+        'Panggang selama 3–5 menit hingga hangat.',
+        'Sajikan selagi hangat.',
+      ],
       'imageUrl': '',
       'assetPath': 'assets/images/Pastry/pain_au_chocolat.png',
       'category': 'Pastry',
@@ -487,9 +597,12 @@ class _ResepAdminState extends State<ResepAdmin> {
   List<Map<String, dynamic>> get _filteredDrinks {
     final keyword = _searchController.text.toLowerCase().trim();
     return _drinks.where((drink) {
-      final matchesCategory = _selectedCategory == 'Semua' ||
+      final matchesCategory =
+          _selectedCategory == 'Semua' ||
           drink['category'] == _selectedCategory;
-      final matchesSearch = drink['name'].toString().toLowerCase().contains(keyword);
+      final matchesSearch = drink['name'].toString().toLowerCase().contains(
+        keyword,
+      );
       return matchesCategory && matchesSearch;
     }).toList();
   }
@@ -566,16 +679,17 @@ class _ResepAdminState extends State<ResepAdmin> {
                       const SizedBox(height: 14),
                       _formLabel('Kategori'),
                       DropdownButtonFormField<String>(
-                        value: category,
+                        initialValue: category,
                         decoration: _inputDecoration('Pilih kategori'),
-                        items: const ['Kopi', 'Teh', 'Non-Kopi', 'Jus', 'Pastry']
-                            .map(
-                              (item) => DropdownMenuItem(
-                                value: item,
-                                child: Text(item),
-                              ),
-                            )
-                            .toList(),
+                        items:
+                            const ['Kopi', 'Teh', 'Non-Kopi', 'Jus', 'Pastry']
+                                .map(
+                                  (item) => DropdownMenuItem(
+                                    value: item,
+                                    child: Text(item),
+                                  ),
+                                )
+                                .toList(),
                         onChanged: (value) {
                           if (value != null) {
                             setDialogState(() => category = value);
@@ -616,9 +730,7 @@ class _ResepAdminState extends State<ResepAdmin> {
                         ),
                       ),
                       const SizedBox(height: 14),
-                      _formLabel(
-                        'Langkah pembuatan (satu langkah per baris)',
-                      ),
+                      _formLabel('Langkah pembuatan (satu langkah per baris)'),
                       TextField(
                         controller: stepsController,
                         minLines: 4,
@@ -630,7 +742,7 @@ class _ResepAdminState extends State<ResepAdmin> {
                       const SizedBox(height: 12),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        activeColor: primary,
+                        activeThumbColor: primary,
                         title: const Text('Tersedia untuk dipesan'),
                         value: available,
                         onChanged: (value) {
@@ -646,10 +758,7 @@ class _ResepAdminState extends State<ResepAdmin> {
                       FocusScope.of(dialogContext).unfocus();
                       Navigator.of(dialogContext).pop();
                     },
-                    child: const Text(
-                      'Batal',
-                      style: TextStyle(color: muted),
-                    ),
+                    child: const Text('Batal', style: TextStyle(color: muted)),
                   ),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
@@ -661,12 +770,10 @@ class _ResepAdminState extends State<ResepAdmin> {
                     ),
                     onPressed: () {
                       final name = nameController.text.trim();
-                      final price = int.tryParse(
-                        priceController.text.trim(),
-                      );
+                      final price = int.tryParse(priceController.text.trim());
 
                       if (name.isEmpty || price == null || price <= 0) {
-                        ScaffoldMessenger.of(this.context).showSnackBar(
+                        ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
                               'Isi nama dan harga menu dengan benar.',
@@ -686,7 +793,9 @@ class _ResepAdminState extends State<ResepAdmin> {
                         'available': available,
                         'imageUrl': imageController.text.trim(),
                         'assetPath': category == 'Pastry'
-                            ? (_pastryAssetForName(name) ?? drink?['assetPath'] ?? '')
+                            ? (_pastryAssetForName(name) ??
+                                  drink?['assetPath'] ??
+                                  '')
                             : '',
                         'ingredients': ingredientsController.text
                             .split('\n')
@@ -780,7 +889,10 @@ class _ResepAdminState extends State<ResepAdmin> {
   Widget _formLabel(String text) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 7),
-      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, color: textColor)),
+      child: Text(
+        text,
+        style: const TextStyle(fontWeight: FontWeight.w700, color: textColor),
+      ),
     );
   }
 
@@ -791,20 +903,27 @@ class _ResepAdminState extends State<ResepAdmin> {
       filled: true,
       fillColor: background,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
     );
   }
 
-  Widget _drinkImage(Map<String, dynamic> drink, {double? width, double? height}) {
+  Widget _drinkImage(
+    Map<String, dynamic> drink, {
+    double? width,
+    double? height,
+  }) {
     final assetPath = (drink['assetPath'] ?? '').toString().trim();
     final imageUrl = (drink['imageUrl'] ?? '').toString().trim();
 
     Widget fallback() => Container(
-          width: width,
-          height: height,
-          color: lightGreen,
-          child: const Icon(Icons.local_drink, color: primary, size: 28),
-        );
+      width: width,
+      height: height,
+      color: lightGreen,
+      child: const Icon(Icons.local_drink, color: primary, size: 28),
+    );
 
     if (assetPath.isNotEmpty) {
       return ClipRRect(
@@ -814,7 +933,7 @@ class _ResepAdminState extends State<ResepAdmin> {
           width: width,
           height: height,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => fallback(),
+          errorBuilder: (_, _, _) => fallback(),
         ),
       );
     }
@@ -827,7 +946,7 @@ class _ResepAdminState extends State<ResepAdmin> {
           width: width,
           height: height,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => fallback(),
+          errorBuilder: (_, _, _) => fallback(),
         ),
       );
     }
@@ -879,64 +998,128 @@ class _ResepAdminState extends State<ResepAdmin> {
             const SizedBox(height: 18),
             Text(
               drink['name'].toString(),
-              style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: primary),
+              style: const TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+                color: primary,
+              ),
             ),
             const SizedBox(height: 5),
-            Text(drink['category'].toString(), style: const TextStyle(color: muted)),
+            Text(
+              drink['category'].toString(),
+              style: const TextStyle(color: muted),
+            ),
             const SizedBox(height: 10),
             Text(
               _rupiah(drink['price'] as int),
-              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: primary),
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: primary,
+              ),
             ),
             const SizedBox(height: 10),
             Text(
               (drink['description'] ?? '').toString(),
-              style: const TextStyle(fontSize: 14, height: 1.5, color: textColor),
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.5,
+                color: textColor,
+              ),
             ),
             const SizedBox(height: 22),
-            const Text('Bahan-bahan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: primary)),
+            const Text(
+              'Bahan-bahan',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: primary,
+              ),
+            ),
             const SizedBox(height: 10),
             if (ingredients.isEmpty)
-              const Text('Bahan-bahan belum ditambahkan.', style: TextStyle(color: muted))
+              const Text(
+                'Bahan-bahan belum ditambahkan.',
+                style: TextStyle(color: muted),
+              )
             else
-              ...ingredients.map((item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 9),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.check_circle, color: primary, size: 18),
-                        const SizedBox(width: 9),
-                        Expanded(child: Text(item.toString(), style: const TextStyle(color: textColor, height: 1.4))),
-                      ],
-                    ),
-                  )),
+              ...ingredients.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.check_circle, color: primary, size: 18),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          item.toString(),
+                          style: const TextStyle(color: textColor, height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             const SizedBox(height: 18),
-            const Text('Langkah Pembuatan', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: primary)),
+            const Text(
+              'Langkah Pembuatan',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: primary,
+              ),
+            ),
             const SizedBox(height: 10),
             if (steps.isEmpty)
-              const Text('Langkah pembuatan belum ditambahkan.', style: TextStyle(color: muted))
+              const Text(
+                'Langkah pembuatan belum ditambahkan.',
+                style: TextStyle(color: muted),
+              )
             else
-              ...steps.asMap().entries.map((entry) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 27,
-                          height: 27,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(color: lightGreen, borderRadius: BorderRadius.circular(9)),
-                          child: Text('${entry.key + 1}', style: const TextStyle(color: primary, fontWeight: FontWeight.w800)),
+              ...steps.asMap().entries.map(
+                (entry) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 27,
+                        height: 27,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: lightGreen,
+                          borderRadius: BorderRadius.circular(9),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(child: Text(entry.value.toString(), style: const TextStyle(color: textColor, height: 1.45))),
-                      ],
-                    ),
-                  )),
+                        child: Text(
+                          '${entry.key + 1}',
+                          style: const TextStyle(
+                            color: primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          entry.value.toString(),
+                          style: const TextStyle(
+                            color: textColor,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             const SizedBox(height: 8),
             Row(
               children: [
-                const Text('Status menu', style: TextStyle(fontWeight: FontWeight.w700)),
+                const Text(
+                  'Status menu',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
                 const Spacer(),
                 _statusBadge(drink['available'] as bool),
               ],
@@ -981,7 +1164,7 @@ class _ResepAdminState extends State<ResepAdmin> {
             onPressed: () {
               setState(() => _drinks.removeAt(index));
               Navigator.pop(dialogContext);
-              ScaffoldMessenger.of(this.context).showSnackBar(
+              ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Menu berhasil dihapus.')),
               );
             },
@@ -995,7 +1178,9 @@ class _ResepAdminState extends State<ResepAdmin> {
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredDrinks;
-    final availableCount = _drinks.where((drink) => drink['available'] == true).length;
+    final availableCount = _drinks
+        .where((drink) => drink['available'] == true)
+        .length;
 
     return Container(
       decoration: const BoxDecoration(
@@ -1021,7 +1206,7 @@ class _ResepAdminState extends State<ResepAdmin> {
                     borderRadius: BorderRadius.circular(25),
                     boxShadow: [
                       BoxShadow(
-                        color: primary.withOpacity(0.16),
+                        color: primary.withValues(alpha: 0.16),
                         blurRadius: 20,
                         offset: const Offset(0, 9),
                       ),
@@ -1035,7 +1220,7 @@ class _ResepAdminState extends State<ResepAdmin> {
                         Image.network(
                           'https://images.unsplash.com/photo-1513558161293-cdaf765edfd4?w=1200',
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
+                          errorBuilder: (_, _, _) => Container(
                             decoration: const BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [Color(0xFF285B46), Color(0xFF102F25)],
@@ -1051,9 +1236,9 @@ class _ResepAdminState extends State<ResepAdmin> {
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
                               colors: [
-                                const Color(0xFF102F25).withOpacity(0.94),
-                                const Color(0xFF143C2D).withOpacity(0.76),
-                                const Color(0xFF143C2D).withOpacity(0.12),
+                                const Color(0xFF102F25).withValues(alpha: 0.94),
+                                const Color(0xFF143C2D).withValues(alpha: 0.76),
+                                const Color(0xFF143C2D).withValues(alpha: 0.12),
                               ],
                               stops: const [0.0, 0.56, 1.0],
                             ),
@@ -1066,11 +1251,16 @@ class _ResepAdminState extends State<ResepAdmin> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.17),
+                                  color: Colors.white.withValues(alpha: 0.17),
                                   borderRadius: BorderRadius.circular(30),
-                                  border: Border.all(color: Colors.white.withOpacity(0.24)),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.24),
+                                  ),
                                 ),
                                 child: const Text(
                                   'SAVORA  •  DRINK & BAKERY COLLECTION',
@@ -1097,7 +1287,7 @@ class _ResepAdminState extends State<ResepAdmin> {
                               Text(
                                 'Kelola resep minuman dan roti favorit SAVORA',
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.88),
+                                  color: Colors.white.withValues(alpha: 0.88),
                                   fontSize: 11,
                                   letterSpacing: 0.2,
                                 ),
@@ -1110,17 +1300,21 @@ class _ResepAdminState extends State<ResepAdmin> {
                           top: 17,
                           right: 17,
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 9,
+                            ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF4F8F0).withOpacity(0.94),
+                              color: const Color(0xFFF4F8F0)
+                                  .withValues(alpha: 0.94),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.8),
+                                color: Colors.white.withValues(alpha: 0.8),
                                 width: 1.2,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.12),
+                                  color: Colors.black.withValues(alpha: 0.12),
                                   blurRadius: 12,
                                   offset: const Offset(0, 4),
                                 ),
@@ -1171,10 +1365,18 @@ class _ResepAdminState extends State<ResepAdmin> {
                         backgroundColor: primary,
                         foregroundColor: Colors.white,
                         elevation: 3,
-                        shadowColor: primary.withOpacity(0.25),
-                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-                        textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                        shadowColor: primary.withValues(alpha: 0.25),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 12,
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
                       ),
                     ),
                   ],
@@ -1182,9 +1384,21 @@ class _ResepAdminState extends State<ResepAdmin> {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Expanded(child: _summaryCard('Total Resep', '${_drinks.length}', Icons.menu_book_rounded)),
+                    Expanded(
+                      child: _summaryCard(
+                        'Total Resep',
+                        '${_drinks.length}',
+                        Icons.menu_book_rounded,
+                      ),
+                    ),
                     const SizedBox(width: 10),
-                    Expanded(child: _summaryCard('Siap Disajikan', '$availableCount', Icons.check_circle_outline_rounded)),
+                    Expanded(
+                      child: _summaryCard(
+                        'Siap Disajikan',
+                        '$availableCount',
+                        Icons.check_circle_outline_rounded,
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -1192,7 +1406,13 @@ class _ResepAdminState extends State<ResepAdmin> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(15),
-                    boxShadow: [BoxShadow(color: primary.withOpacity(0.045), blurRadius: 14, offset: const Offset(0, 4))],
+                    boxShadow: [
+                      BoxShadow(
+                        color: primary.withValues(alpha: 0.045),
+                        blurRadius: 14,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: TextField(
                     controller: _searchController,
@@ -1200,12 +1420,22 @@ class _ResepAdminState extends State<ResepAdmin> {
                     style: const TextStyle(fontSize: 13, color: textColor),
                     decoration: InputDecoration(
                       hintText: 'Cari nama minuman atau roti...',
-                      hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF9AA69E)),
-                      prefixIcon: const Icon(Icons.search_rounded, color: primary, size: 21),
+                      hintStyle: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF9AA69E),
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: primary,
+                        size: 21,
+                      ),
                       filled: true,
                       fillColor: Colors.transparent,
                       contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide.none),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
                 ),
@@ -1215,14 +1445,15 @@ class _ResepAdminState extends State<ResepAdmin> {
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: _categories.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 7),
+                    separatorBuilder: (_, _) => const SizedBox(width: 7),
                     itemBuilder: (context, index) {
                       final category = _categories[index];
                       final selected = _selectedCategory == category;
                       return ChoiceChip(
                         label: Text(category),
                         selected: selected,
-                        onSelected: (_) => setState(() => _selectedCategory = category),
+                        onSelected: (_) =>
+                            setState(() => _selectedCategory = category),
                         selectedColor: primary,
                         backgroundColor: Colors.white,
                         labelStyle: TextStyle(
@@ -1230,9 +1461,13 @@ class _ResepAdminState extends State<ResepAdmin> {
                           fontWeight: FontWeight.w700,
                           fontSize: 11,
                         ),
-                        side: BorderSide(color: selected ? primary : const Color(0xFFE5ECE5)),
+                        side: BorderSide(
+                          color: selected ? primary : const Color(0xFFE5ECE5),
+                        ),
                         showCheckmark: false,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       );
                     },
                   ),
@@ -1248,20 +1483,36 @@ class _ResepAdminState extends State<ResepAdmin> {
                       children: [
                         Container(
                           padding: const EdgeInsets.all(18),
-                          decoration: const BoxDecoration(color: lightGreen, shape: BoxShape.circle),
-                          child: const Icon(Icons.search_off_rounded, size: 34, color: primary),
+                          decoration: const BoxDecoration(
+                            color: lightGreen,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.search_off_rounded,
+                            size: 34,
+                            color: primary,
+                          ),
                         ),
                         const SizedBox(height: 12),
-                        const Text('Resep belum ditemukan', style: TextStyle(color: primary, fontWeight: FontWeight.w800)),
+                        const Text(
+                          'Resep belum ditemukan',
+                          style: TextStyle(
+                            color: primary,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                         const SizedBox(height: 4),
-                        const Text('Coba kata kunci atau kategori lain', style: TextStyle(color: muted, fontSize: 11)),
+                        const Text(
+                          'Coba kata kunci atau kategori lain',
+                          style: TextStyle(color: muted, fontSize: 11),
+                        ),
                       ],
                     ),
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(18, 2, 18, 24),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 11),
+                    separatorBuilder: (_, _) => const SizedBox(height: 11),
                     itemBuilder: (context, index) {
                       final drink = filtered[index];
                       final originalIndex = _drinks.indexOf(drink);
@@ -1276,9 +1527,15 @@ class _ResepAdminState extends State<ResepAdmin> {
                             padding: const EdgeInsets.all(11),
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(19),
-                              border: Border.all(color: const Color(0xFFE9EFE8)),
+                              border: Border.all(
+                                color: const Color(0xFFE9EFE8),
+                              ),
                               boxShadow: [
-                                BoxShadow(color: primary.withOpacity(0.045), blurRadius: 13, offset: const Offset(0, 5)),
+                                BoxShadow(
+                                  color: primary.withValues(alpha: 0.045),
+                                  blurRadius: 13,
+                                  offset: const Offset(0, 5),
+                                ),
                               ],
                             ),
                             child: Row(
@@ -1287,42 +1544,64 @@ class _ResepAdminState extends State<ResepAdmin> {
                                 const SizedBox(width: 13),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         drink['name'].toString(),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: textColor, letterSpacing: -0.2),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                          color: textColor,
+                                          letterSpacing: -0.2,
+                                        ),
                                       ),
                                       const SizedBox(height: 5),
                                       Text(
                                         drink['description'].toString(),
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 10, height: 1.35, color: muted),
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          height: 1.35,
+                                          color: muted,
+                                        ),
                                       ),
                                       const SizedBox(height: 8),
                                       Text(
                                         _rupiah(drink['price'] as int),
-                                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: primary),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                          color: primary,
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
                                 const SizedBox(width: 4),
                                 Column(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     _statusBadge(drink['available'] as bool),
                                     const SizedBox(height: 10),
                                     PopupMenuButton<String>(
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
-                                      icon: const Icon(Icons.more_vert_rounded, color: muted, size: 20),
+                                      icon: const Icon(
+                                        Icons.more_vert_rounded,
+                                        color: muted,
+                                        size: 20,
+                                      ),
                                       onSelected: (value) {
                                         if (value == 'edit') {
-                                          _showDrinkForm(drink: drink, index: originalIndex);
+                                          _showDrinkForm(
+                                            drink: drink,
+                                            index: originalIndex,
+                                          );
                                         } else if (value == 'delete') {
                                           _deleteDrink(originalIndex);
                                         } else if (value == 'detail') {
@@ -1330,9 +1609,18 @@ class _ResepAdminState extends State<ResepAdmin> {
                                         }
                                       },
                                       itemBuilder: (_) => const [
-                                        PopupMenuItem(value: 'detail', child: Text('Lihat detail resep')),
-                                        PopupMenuItem(value: 'edit', child: Text('Edit resep')),
-                                        PopupMenuItem(value: 'delete', child: Text('Hapus resep')),
+                                        PopupMenuItem(
+                                          value: 'detail',
+                                          child: Text('Lihat detail resep'),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'edit',
+                                          child: Text('Edit resep'),
+                                        ),
+                                        PopupMenuItem(
+                                          value: 'delete',
+                                          child: Text('Hapus resep'),
+                                        ),
                                       ],
                                     ),
                                   ],
@@ -1361,7 +1649,13 @@ class _ResepAdminState extends State<ResepAdmin> {
         ),
         borderRadius: BorderRadius.circular(17),
         border: Border.all(color: const Color(0xFFE5EDE4)),
-        boxShadow: [BoxShadow(color: primary.withOpacity(0.045), blurRadius: 12, offset: const Offset(0, 4))],
+        boxShadow: [
+          BoxShadow(
+            color: primary.withValues(alpha: 0.045),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Row(
         children: [
@@ -1369,7 +1663,9 @@ class _ResepAdminState extends State<ResepAdmin> {
             width: 39,
             height: 39,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFE5F2E2), Color(0xFFD2E8D2)]),
+              gradient: const LinearGradient(
+                colors: [Color(0xFFE5F2E2), Color(0xFFD2E8D2)],
+              ),
               borderRadius: BorderRadius.circular(13),
             ),
             child: Icon(icon, color: primary, size: 19),
@@ -1379,9 +1675,26 @@ class _ResepAdminState extends State<ResepAdmin> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(value, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: primary, height: 1.1)),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: primary,
+                    height: 1.1,
+                  ),
+                ),
                 const SizedBox(height: 3),
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w600)),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    color: muted,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
           ),
