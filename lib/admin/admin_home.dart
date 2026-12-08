@@ -7,7 +7,6 @@ import 'package:tubes_pemmob/admin/profile_admin.dart';
 import 'package:tubes_pemmob/admin/bahan_admin.dart';
 import 'package:tubes_pemmob/admin/laba_rugi_admin.dart';
 import 'package:tubes_pemmob/admin/resep_admin.dart';
-
 import 'pengadaan_admin.dart';
 
 class AdminHome extends StatefulWidget {
@@ -416,7 +415,7 @@ class _AdminHomeState extends State<AdminHome> {
             iconBackground: const Color(0xFFBFE4C8),
             title: 'Valuasi Stok',
             value: 'Rp 24,8 Jt',
-            footer: '↑ 12%',
+            footer: 'â†‘ 12%',
             footerColor: const Color(0xFF388957),
           ),
         ),
@@ -428,7 +427,7 @@ class _AdminHomeState extends State<AdminHome> {
             iconBackground: const Color(0xFFFFDADA),
             title: 'Perlu Restock',
             value: '3 Bahan',
-            footer: '→ Lihat',
+            footer: 'â†’ Lihat',
             footerColor: const Color(0xFFB94A45),
           ),
         ),
@@ -440,7 +439,7 @@ class _AdminHomeState extends State<AdminHome> {
             iconBackground: const Color(0xFFE3E7EB),
             title: 'Waste Hari Ini',
             value: 'Rp 88rb',
-            footer: '↓ 8%',
+            footer: 'â†“ 8%',
             footerColor: const Color(0xFF388957),
           ),
         ),
@@ -907,10 +906,10 @@ class _AdminHomeState extends State<AdminHome> {
                   // Pill lonjong hijau solid dengan cekungan di posisi ikon aktif.
                   Positioned.fill(
                     child: CustomPaint(
-                      painter: _AdminPillNotchNavPainter(
-                        selectedCenter: selectedCenter,
-                        color: primary,
-                      ),
+                     painter: _AdminPillNotchNavPainter(
+                      selectedCenter: selectedCenter,
+                      color: primary,
+                    ),
                     ),
                   ),
 
@@ -1026,48 +1025,55 @@ class _AdminHomeState extends State<AdminHome> {
   // ================= OTHER PAGES =================
 
   Widget _buildOtherPage() {
-    return Column(
-      children: [
-        _buildHeader(),
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 90,
-                  height: 90,
-                  decoration: BoxDecoration(
-                    color: lightGreen,
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: Icon(
-                    _menuIcons[_selectedIndex],
-                    size: 45,
-                    color: primary,
-                  ),
+  return Column(
+    children: [
+      // Header hanya tampil selain halaman Resep
+      if (_selectedIndex != 2) _buildHeader(),
+
+      Expanded(
+        child: _selectedIndex == 2
+            ? const ResepAdmin()
+            : Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 90,
+                      height: 90,
+                      decoration: BoxDecoration(
+                        color: lightGreen,
+                        borderRadius: BorderRadius.circular(26),
+                      ),
+                      child: Icon(
+                        _menuIcons[_selectedIndex],
+                        size: 45,
+                        color: primary,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      _menuNames[_selectedIndex],
+                      style: const TextStyle(
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                        color: primary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Halaman ini akan segera tersedia.',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: muted,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  _menuNames[_selectedIndex],
-                  style: const TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w800,
-                    color: primary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Halaman ini akan segera tersedia.',
-                  style: TextStyle(fontSize: 14, color: muted),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+              ),
+      ),
+    ],
+  );
+}
 
   // ================= SNACKBAR =================
 
@@ -1082,7 +1088,7 @@ class _AdminHomeState extends State<AdminHome> {
   }
 }
 
-// Pill lonjong dengan cekungan lembut untuk lingkaran ikon aktif.
+// NAVIGATION PAINTER
 class _AdminPillNotchNavPainter extends CustomPainter {
   final double selectedCenter;
   final Color color;
@@ -1102,24 +1108,15 @@ class _AdminPillNotchNavPainter extends CustomPainter {
     const notchHalfWidth = 42.0;
     const notchDepth = 31.0;
 
-    final center = selectedCenter.clamp(
-      left + radius + 2,
-      right - radius - 2,
-    );
+    final center = selectedCenter
+        .clamp(left + radius + 2, right - radius - 2)
+        .toDouble();
 
     final path = Path()
       ..moveTo(left + radius, top)
       ..lineTo(center - notchHalfWidth, top)
-      ..cubicTo(
-        center - 26, top,
-        center - 28, top + notchDepth,
-        center, top + notchDepth,
-      )
-      ..cubicTo(
-        center + 28, top + notchDepth,
-        center + 26, top,
-        center + notchHalfWidth, top,
-      )
+      ..cubicTo(center - 26, top, center - 28, top + notchDepth, center, top + notchDepth)
+      ..cubicTo(center + 28, top + notchDepth, center + 26, top, center + notchHalfWidth, top)
       ..lineTo(right - radius, top)
       ..quadraticBezierTo(right, top, right, top + radius)
       ..lineTo(right, bottom - radius)
@@ -1140,12 +1137,14 @@ class _AdminPillNotchNavPainter extends CustomPainter {
       11,
       true,
     );
+
     canvas.drawPath(path, fillPaint);
 
     final edgePaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.10)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
+
     canvas.drawPath(path, edgePaint);
   }
 
@@ -1155,4 +1154,3 @@ class _AdminPillNotchNavPainter extends CustomPainter {
         oldDelegate.color != color;
   }
 }
-

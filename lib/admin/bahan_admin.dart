@@ -29,6 +29,7 @@ class _BahanAdminState extends State<BahanAdmin> {
 
   String _searchQuery = '';
   String _selectedFilter = 'Semua';
+  String _selectedCategory = 'Semua';
 
   final FirestoreService _firestoreService = FirestoreService();
 
@@ -88,16 +89,24 @@ class _BahanAdminState extends State<BahanAdmin> {
     return (item[key] as num?)?.toDouble() ?? 0;
   }
 
+  // Batas kritis mengikuti aturan Owner: 50% dari batas minimum.
+  // Jika criticalThreshold tersedia dan lebih dari 0, gunakan nilai Firestore.
+  double _batasKritis(Map<String, dynamic> item) {
+    final tersimpan = item['criticalThreshold'];
+    if (tersimpan is num && tersimpan > 0) {
+      return tersimpan.toDouble();
+    }
+    return _nilaiStok(item, 'minimum') * 0.5;
+  }
+
   bool _stokKrisis(Map<String, dynamic> item) {
-    return _nilaiStok(item, 'stok') <=
-        _nilaiStok(item, 'criticalThreshold');
+    return _nilaiStok(item, 'stok') <= _batasKritis(item);
   }
 
   bool _stokMenipis(Map<String, dynamic> item) {
     final stok = _nilaiStok(item, 'stok');
-    final kritis = _nilaiStok(item, 'criticalThreshold');
+    final kritis = _batasKritis(item);
     final minimum = _nilaiStok(item, 'minimum');
-
     return stok > kritis && stok <= minimum;
   }
 
@@ -114,6 +123,29 @@ class _BahanAdminState extends State<BahanAdmin> {
 
   int get _jumlahAman =>
       _bahan.where(_stokAman).length;
+
+  // DATA BAHAN BERDASARKAN KATEGORI TERPILIH.
+  // Hitungan chip status mengikuti kategori, bukan seluruh koleksi.
+  List<Map<String, dynamic>> get _bahanSesuaiKategori {
+    if (_selectedCategory == 'Semua') return _bahan;
+
+    return _bahan.where((item) {
+      final kategoriItem =
+          (item['kategoriUtama'] ?? item['kategori'] ?? '')
+              .toString()
+              .trim();
+      return kategoriItem == _selectedCategory;
+    }).toList();
+  }
+
+  int get _jumlahKrisisKategori =>
+      _bahanSesuaiKategori.where(_stokKrisis).length;
+
+  int get _jumlahMenipisKategori =>
+      _bahanSesuaiKategori.where(_stokMenipis).length;
+
+  int get _jumlahAmanKategori =>
+      _bahanSesuaiKategori.where(_stokAman).length;
 
   // PENCARIAN DAN FILTER BAHAN
   List<Map<String, dynamic>> get _filteredBahan {
@@ -135,12 +167,20 @@ class _BahanAdminState extends State<BahanAdmin> {
       final menipis = _stokMenipis(item);
       final aman = _stokAman(item);
 
+      final kategoriItem =
+          (item['kategoriUtama'] ?? item['kategori'] ?? '')
+              .toString()
+              .trim();
+
+      final cocokKategori = _selectedCategory == 'Semua' ||
+          kategoriItem == _selectedCategory;
+
       final cocokFilter = _selectedFilter == 'Semua' ||
           (_selectedFilter == 'Krisis' && krisis) ||
           (_selectedFilter == 'Menipis' && menipis) ||
           (_selectedFilter == 'Aman' && aman);
 
-      return cocokSearch && cocokFilter;
+      return cocokSearch && cocokKategori && cocokFilter;
     }).toList();
   }
 
@@ -440,6 +480,11 @@ class _BahanAdminState extends State<BahanAdmin> {
 
             _buildSummary(),
 
+            const SizedBox(height: 18),
+
+            if (!_sedangMemuat && _bahanPerluPerhatian.isNotEmpty)
+              _buildAttentionSection(),
+
             const SizedBox(height: 12),
 
             _buildListHeading(),
@@ -714,6 +759,255 @@ class _BahanAdminState extends State<BahanAdmin> {
     );
   }
 
+  // BAHAN PERLU PERHATIAN - urutan krisis lalu menipis.
+  List<Map<String, dynamic>> get _bahanPerluPerhatian {
+    final hasil = _bahan
+        .where((item) => _stokKrisis(item) || _stokMenipis(item))
+        .toList();
+
+    hasil.sort((a, b) {
+      final statusA = _stokKrisis(a) ? 0 : 1;
+      final statusB = _stokKrisis(b) ? 0 : 1;
+      if (statusA != statusB) return statusA.compareTo(statusB);
+      return _nilaiStok(a, 'stok').compareTo(_nilaiStok(b, 'stok'));
+    });
+    return hasil;
+  }
+
+  Widget _buildAttentionSection() {
+    final semua = _bahanPerluPerhatian;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBF5),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFF4E5CC)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFE7C5),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.notifications_active_outlined,
+                  color: warning,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 9),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Bahan Perlu Perhatian',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Prioritas bahan dengan stok krisis dan menipis',
+                      style: TextStyle(color: muted, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFE7C5),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${semua.length}',
+                  style: const TextStyle(
+                    color: warning,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...semua.take(3).map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _buildAttentionCard(item),
+            ),
+          ),
+          if (semua.length > 3)
+            Center(
+              child: TextButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => _SemuaBahanPerhatianAdminPage(
+                        bahan: semua,
+                        itemBuilder: (item) =>
+                            _buildBahanCard(item, _bahan.indexOf(item)),
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(
+                  Icons.arrow_forward_rounded,
+                  color: primary,
+                  size: 17,
+                ),
+                label: Text(
+                  'Lihat Semua (${semua.length})',
+                  style: const TextStyle(
+                    color: primary,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttentionCard(Map<String, dynamic> item) {
+    final stok = _nilaiStok(item, 'stok');
+    final minimum = _nilaiStok(item, 'minimum');
+    final krisis = _stokKrisis(item);
+    final warna = krisis ? Colors.red : warning;
+    final satuan = item['satuan']?.toString() ?? '';
+    final imagePath = item['gambar']?.toString() ?? '';
+    final target = minimum * 2;
+    final progress =
+        target <= 0 ? 0.0 : (stok / target).clamp(0.0, 1.0);
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: line),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: SizedBox(
+                  width: 58,
+                  height: 58,
+                  child: imagePath.isEmpty
+                      ? _imageFallback()
+                      : imagePath.startsWith('assets/')
+                          ? Image.asset(
+                              imagePath,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => _imageFallback(),
+                            )
+                          : Image.file(
+                              File(imagePath),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => _imageFallback(),
+                            ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item['nama']?.toString() ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: textColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Stok: ${_formatNumber(stok)} $satuan',
+                      style: TextStyle(
+                        color: warna,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: krisis
+                                ? const Color(0xFFFDE8E7)
+                                : warningBg,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            krisis ? 'Stok krisis' : 'Stok menipis',
+                            style: TextStyle(
+                              color: warna,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            'Minimum: ${_formatNumber(minimum)} $satuan',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: muted,
+                              fontSize: 9,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 7,
+              backgroundColor: const Color(0xFFE9ECE9),
+              valueColor: AlwaysStoppedAnimation<Color>(warna),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // JUDUL DAFTAR BAHAN
   Widget _buildListHeading() {
     return Row(
@@ -740,69 +1034,162 @@ class _BahanAdminState extends State<BahanAdmin> {
     );
   }
 
-  // SEARCH BAR
+  // KATEGORI BAHAN YANG TERSEDIA DI FIRESTORE
+  List<String> get _kategoriBahan {
+    final kategori = _bahan
+        .map((item) =>
+            (item['kategoriUtama'] ?? item['kategori'] ?? '')
+                .toString()
+                .trim())
+        .where((nama) => nama.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+
+    return ['Semua', ...kategori];
+  }
+
+  // SEARCH BAR + FILTER KATEGORI
   Widget _buildSearch() {
-    return TextField(
-      controller: _searchController,
-      onChanged: (value) {
-        setState(() {
-          _searchQuery = value;
-        });
-      },
-      decoration: InputDecoration(
-        isDense: true,
-        constraints: const BoxConstraints(
-          minHeight: 42,
-        ),
-        hintText: 'Cari nama atau kategori bahan...',
-        hintStyle: const TextStyle(
-          color: Color(0xFF8B9690),
-          fontSize: 12,
-        ),
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          color: primary,
-          size: 20,
-        ),
-        prefixIconConstraints: const BoxConstraints(
-          minWidth: 40,
-          minHeight: 40,
-        ),
-        suffixIcon: _searchQuery.isEmpty
-            ? null
-            : IconButton(
-                onPressed: () {
-                  _searchController.clear();
-                  setState(() {
-                    _searchQuery = '';
-                  });
-                },
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: muted,
-                ),
-              ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 8,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(17),
-          borderSide: const BorderSide(color: line),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(17),
-          borderSide: const BorderSide(color: line),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(17),
-          borderSide: const BorderSide(
+    return Container(
+      constraints: const BoxConstraints(minHeight: 48),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: line),
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 12),
+          const Icon(
+            Icons.search_rounded,
             color: primary,
-            width: 1.2,
+            size: 20,
           ),
-        ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                setState(() {
+                  _searchQuery = value;
+                });
+              },
+              style: const TextStyle(
+                color: textColor,
+                fontSize: 12,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'Cari nama bahan...',
+                hintStyle: const TextStyle(
+                  color: Color(0xFF8B9690),
+                  fontSize: 12,
+                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                suffixIcon: _searchQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 32,
+                          minHeight: 32,
+                        ),
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() {
+                            _searchQuery = '';
+                          });
+                        },
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: muted,
+                          size: 18,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          Container(
+            width: 1,
+            height: 27,
+            color: line,
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'Filter kategori',
+            onSelected: (kategori) {
+              setState(() {
+                _selectedCategory = kategori;
+              });
+            },
+            itemBuilder: (context) {
+              return _kategoriBahan.map((kategori) {
+                final selected = _selectedCategory == kategori;
+                return PopupMenuItem<String>(
+                  value: kategori,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          kategori,
+                          style: TextStyle(
+                            color: selected ? primary : textColor,
+                            fontSize: 12,
+                            fontWeight:
+                                selected ? FontWeight.w800 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      if (selected)
+                        const Icon(
+                          Icons.check_rounded,
+                          color: primary,
+                          size: 17,
+                        ),
+                    ],
+                  ),
+                );
+              }).toList();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.filter_list_rounded,
+                    color: primary,
+                    size: 17,
+                  ),
+                  const SizedBox(width: 4),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 78),
+                    child: Text(
+                      _selectedCategory == 'Semua'
+                          ? 'Kategori'
+                          : _selectedCategory,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: primary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: primary,
+                    size: 17,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -810,10 +1197,10 @@ class _BahanAdminState extends State<BahanAdmin> {
   // FILTER STOK
   Widget _buildFilters() {
     final filters = [
-      ('Semua', _bahan.length),
-      ('Krisis', _jumlahKrisis),
-      ('Menipis', _jumlahMenipis),
-      ('Aman', _jumlahAman),
+      ('Semua', _bahanSesuaiKategori.length),
+      ('Krisis', _jumlahKrisisKategori),
+      ('Menipis', _jumlahMenipisKategori),
+      ('Aman', _jumlahAmanKategori),
     ];
 
     return SingleChildScrollView(
@@ -1123,9 +1510,106 @@ class _BahanAdminState extends State<BahanAdmin> {
             ),
           ),
 
+          const SizedBox(height: 9),
+
+          // INFORMASI HARGA, NILAI STOK, DAN WAKTU PEMBARUAN (seperti Owner)
+          Builder(
+            builder: (context) {
+              final hargaPerSatuan = (item['harga'] as num?) ?? 0;
+              final nilaiStok = hargaPerSatuan * stok;
+
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF6F9F6),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.sell_outlined, size: 13, color: muted),
+                                  const SizedBox(width: 5),
+                                  const Text(
+                                    'Harga per Roll',
+                                    style: TextStyle(color: muted, fontSize: 9),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _formatRupiah(hargaPerSatuan),
+                                style: const TextStyle(
+                                  color: textColor,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(Icons.account_balance_wallet_outlined, size: 13, color: muted),
+                                  const SizedBox(width: 5),
+                                  const Text(
+                                    'Nilai stok',
+                                    style: TextStyle(color: muted, fontSize: 9),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _formatRupiah(nilaiStok),
+                                style: const TextStyle(
+                                  color: textColor,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    Row(
+                      children: [
+                        const Icon(Icons.update_rounded, size: 12, color: muted),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Diperbarui: ${_formatTanggalPembaruan(item)}',
+                          style: const TextStyle(
+                            color: Color(0xFF58645D),
+                            fontSize: 9,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+
           const SizedBox(height: 8),
 
-          
           // PROGRESS BAR STOK
           Row(
             children: [
@@ -1214,6 +1698,46 @@ class _BahanAdminState extends State<BahanAdmin> {
     }
 
     return value.toStringAsFixed(1).replaceAll('.', ',');
+  }
+
+
+  // FORMAT HARGA DAN TANGGAL PEMBARUAN (mengikuti halaman Owner)
+  String _formatRupiah(num value) {
+    final angka = value.round().toString();
+    final buffer = StringBuffer();
+
+    for (var i = 0; i < angka.length; i++) {
+      buffer.write(angka[i]);
+      final sisa = angka.length - i - 1;
+      if (sisa > 0 && sisa % 3 == 0) buffer.write('.');
+    }
+
+    return 'Rp${buffer.toString()}';
+  }
+
+  DateTime? _tanggalPembaruan(Map<String, dynamic> item) {
+    final value = item['updatedAt'] ?? item['createdAt'];
+    if (value == null) return null;
+    if (value is DateTime) return value;
+
+    try {
+      return value.toDate() as DateTime;
+    } catch (_) {
+      return DateTime.tryParse(value.toString());
+    }
+  }
+
+  String _formatTanggalPembaruan(Map<String, dynamic> item) {
+    final tanggal = _tanggalPembaruan(item);
+    if (tanggal == null) return 'Belum tersedia';
+
+    final hari = tanggal.day.toString().padLeft(2, '0');
+    final bulan = tanggal.month.toString().padLeft(2, '0');
+    final tahun = tanggal.year.toString();
+    final jam = tanggal.hour.toString().padLeft(2, '0');
+    final menit = tanggal.minute.toString().padLeft(2, '0');
+
+    return '$hari/$bulan/$tahun • $jam:$menit';
   }
 
   // TAMPILAN JIKA BAHAN TIDAK DITEMUKAN
@@ -2085,5 +2609,139 @@ class _RupiahInputFormatter extends TextInputFormatter {
     }
 
     return buffer.toString();
+  }
+}
+
+class _SemuaBahanPerhatianAdminPage extends StatefulWidget {
+  const _SemuaBahanPerhatianAdminPage({
+    required this.bahan,
+    required this.itemBuilder,
+  });
+
+  final List<Map<String, dynamic>> bahan;
+  final Widget Function(Map<String, dynamic>) itemBuilder;
+
+  @override
+  State<_SemuaBahanPerhatianAdminPage> createState() =>
+      _SemuaBahanPerhatianAdminPageState();
+}
+
+class _SemuaBahanPerhatianAdminPageState
+    extends State<_SemuaBahanPerhatianAdminPage> {
+  static const Color primary = Color(0xFF143C2D);
+  static const Color background = Color(0xFFF3F8F4);
+  static const Color muted = Color(0xFF89958E);
+  static const Color line = Color(0xFFE5ECE7);
+
+  String _selectedCategory = 'Semua';
+
+  List<String> get _categories {
+    final categories = widget.bahan
+        .map((item) =>
+            (item['kategoriUtama'] ?? item['kategori'] ?? '')
+                .toString()
+                .trim())
+        .where((category) => category.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return ['Semua', ...categories];
+  }
+
+  List<Map<String, dynamic>> get _filteredBahan {
+    if (_selectedCategory == 'Semua') return widget.bahan;
+    return widget.bahan.where((item) {
+      final category =
+          (item['kategoriUtama'] ?? item['kategori'] ?? '')
+              .toString()
+              .trim();
+      return category == _selectedCategory;
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filteredBahan;
+
+    return Scaffold(
+      backgroundColor: background,
+      appBar: AppBar(
+        backgroundColor: background,
+        foregroundColor: primary,
+        elevation: 0,
+        title: const Text(
+          'Bahan Perlu Perhatian',
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+        ),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: line),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _selectedCategory,
+                  isExpanded: true,
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: primary,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  items: _categories
+                      .map(
+                        (category) => DropdownMenuItem<String>(
+                          value: category,
+                          child: Text(
+                            category == 'Semua'
+                                ? 'Semua Kategori'
+                                : category,
+                            style: const TextStyle(
+                              color: primary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() => _selectedCategory = value);
+                  },
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: filtered.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'Tidak ada bahan perlu perhatian untuk kategori ini.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: muted, fontSize: 13),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: 12),
+                    itemBuilder: (context, index) =>
+                        widget.itemBuilder(filtered[index]),
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 }

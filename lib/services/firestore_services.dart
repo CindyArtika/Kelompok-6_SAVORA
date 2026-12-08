@@ -60,7 +60,7 @@ class FirestoreService {
       'minimum': data['minimumThreshold'] ?? 0,
       'criticalThreshold': data['criticalThreshold'] ?? 0,
       'gambar': data['image'] ?? '',
-      'harga': data['pricePerUnit'] ?? 0,
+      'harga': data['pricePerUnit'] ?? data['price'] ?? data['harga'] ?? 0,
     };
   }
 
@@ -77,7 +77,7 @@ class FirestoreService {
       'stockQty': data['stok'] ?? data['stockQty'] ?? 0,
       'unit': data['satuan'] ?? data['unit'] ?? '',
       'image': data['gambar'] ?? data['image'] ?? '',
-      'pricePerUnit': data['harga'] ?? data['pricePerUnit'] ?? 0,
+      'pricePerUnit': data['harga'] ?? data['pricePerUnit'] ?? data['price'] ?? 0,
     };
 
     // Hitung batas kritis jika batas minimum tersedia.
