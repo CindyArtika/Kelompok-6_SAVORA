@@ -3,6 +3,7 @@ import 'package:tubes_pemmob/widgets/savora_loading.dart';
 import 'package:tubes_pemmob/owner/notification_owner.dart';
 import 'package:tubes_pemmob/owner/profile_owner.dart';
 import 'package:tubes_pemmob/owner/bahan_owner.dart';
+import 'package:tubes_pemmob/owner/persetujuan_owner.dart';
 
 class OwnerHome extends StatefulWidget {
   const OwnerHome({super.key});
@@ -16,7 +17,7 @@ class _OwnerHomeState extends State<OwnerHome> {
   static const Color background = Color(0xFFF4F8F5);
   static const Color textColor = Color(0xFF17212D);
   static const Color muted = Color(0xFF758078);
-  static const Color lightGreen = Color(0xFFE1F0DE);
+
 
   int _selectedIndex = 0;
   bool _isLoading = true;
@@ -909,6 +910,11 @@ class _OwnerHomeState extends State<OwnerHome> {
   // ================= HALAMAN LAIN =================
 
   Widget _buildOtherPage() {
+    // Halaman Persetujuan dikerjakan di branch feat-pengadaan.
+    if (_selectedIndex == 1) {
+      return const PersetujuanOwner();
+    }
+
     return Column(
       children: [
         if (_selectedIndex != 3) _buildHeader(),
@@ -924,7 +930,7 @@ class _OwnerHomeState extends State<OwnerHome> {
                         width: 90,
                         height: 90,
                         decoration: BoxDecoration(
-                          color: lightGreen,
+                          color: Colors.lightGreen,
                           borderRadius: BorderRadius.circular(26),
                         ),
                         child: Icon(
