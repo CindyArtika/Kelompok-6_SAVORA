@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import 'package:flutter/material.dart';
+import 'package:tubes_pemmob/services/stock_firestore_service.dart';
 
 class PengadaanAdmin extends StatefulWidget {
   const PengadaanAdmin({super.key});
@@ -11,237 +14,146 @@ class _PengadaanAdminState extends State<PengadaanAdmin> {
   static const Color primary = Color(0xFF174635);
   static const Color background = Color(0xFFF5FBF8);
   static const Color muted = Color(0xFF829188);
-  static const Color borderColor = Color(0xFFE8EFEB);
 
-  final List<_BahanPengadaan> bahan = [
-    _BahanPengadaan(
-      nama: 'Matcha Powder',
-      kategori: 'Bubuk Minuman',
-      stok: '¼ kg',
-      minimum: '1 kg',
-      icon: Icons.spa_rounded,
-      warna: const Color(0xFFE3EFDF),
-      jumlah: 2,
-      satuan: 'Kg',
-      keterangan:
-          'Stok matcha hampir habis. Perlu pembelian untuk memenuhi kebutuhan operasional dan menjaga ketersediaan menu.',
-      statusStok: 'Kritis',
-    ),
-    _BahanPengadaan(
-      nama: 'Fresh Milk',
-      kategori: 'Susu',
-      stok: '4.5 L',
-      minimum: '15 L',
-      icon: Icons.local_drink_rounded,
-      warna: const Color(0xFFE5EFF8),
-      jumlah: 15,
-      satuan: 'Liter',
-      keterangan:
-          'Persediaan susu mulai menipis. Perlu penambahan stok untuk kebutuhan pembuatan minuman.',
-      statusStok: 'Menipis',
-    ),
-    _BahanPengadaan(
-      nama: 'Sirup Vanilla',
-      kategori: 'Sirup',
-      stok: '0.5 L',
-      minimum: '2 L',
-      icon: Icons.water_drop_rounded,
-      warna: const Color(0xFFFFF0DD),
-      jumlah: 2,
-      satuan: 'Liter',
-      keterangan:
-          'Stok sirup vanilla perlu ditambah agar menu berbahan vanilla tetap tersedia.',
-      statusStok: 'Kritis',
-    ),
-    _BahanPengadaan(
-      nama: 'Biji Kopi',
-      kategori: 'Biji Kopi',
-      stok: '3 kg',
-      minimum: '5 kg',
-      icon: Icons.coffee_rounded,
-      warna: const Color(0xFFF2E8DD),
-      jumlah: 5,
-      satuan: 'Kg',
-      keterangan:
-          'Stok biji kopi mulai menipis. Perlu penambahan persediaan untuk memenuhi kebutuhan penyajian kopi.',
-      statusStok: 'Menipis',
-    ),
-  ];
+  final searchController = TextEditingController();
 
-  late final List<TextEditingController> jumlahControllers;
-  late final List<TextEditingController> alasanControllers;
-
-  int filterAktif = 0;
-  final List<String> filter = ['Semua', 'Kritis', 'Menipis'];
-
-  @override
-  void initState() {
-    super.initState();
-    jumlahControllers = bahan
-        .map((item) => TextEditingController(text: item.jumlah.toString()))
-        .toList();
-    alasanControllers = bahan
-        .map((item) => TextEditingController(text: item.keterangan))
-        .toList();
-  }
+  String statusAktif = 'Semua';
+  bool sedangMemproses = false;
 
   @override
   void dispose() {
-    for (final controller in jumlahControllers) {
-      controller.dispose();
-    }
-    for (final controller in alasanControllers) {
-      controller.dispose();
-    }
+    searchController.dispose();
     super.dispose();
   }
 
-  List<int> get bahanTerfilter {
-    return List<int>.generate(bahan.length, (index) => index)
-        .where((index) {
-      if (filterAktif == 1) return bahan[index].statusStok == 'Kritis';
-      if (filterAktif == 2) return bahan[index].statusStok == 'Menipis';
-      return true;
-    }).toList();
+  // Menyesuaikan status Firestore menjadi label untuk tampilan.
+  String _statusLabel(String value) {
+    if (value == 'Menunggu Konfirmasi Admin') {
+      return 'Menunggu';
+    }
+
+    if (value == 'Menunggu Persetujuan Owner') {
+      return 'Menunggu Owner';
+    }
+
+    if (value == 'Disetujui Admin' ||
+        value == 'Disetujui Owner' ||
+        value == 'Disetujui') {
+      return 'Disetujui';
+    }
+
+    if (value == 'Ditolak Admin' ||
+        value == 'Ditolak Owner' ||
+        value == 'Ditolak') {
+      return 'Ditolak';
+    }
+
+    return value;
   }
 
-  int get jumlahPerluKonfirmasi => bahan
-      .where((item) => item.statusPengajuan == _StatusPengajuan.menungguAdmin)
-      .length;
+  String _formatNumber(dynamic value) {
+    final n = value is num ? value : double.tryParse('$value') ?? 0;
 
-  int get jumlahSiapPO => bahan
-      .where((item) => item.statusPengajuan == _StatusPengajuan.siapPO)
-      .length;
+    return n == n.roundToDouble()
+        ? n.toInt().toString()
+        : n.toString();
+  }
 
-  int get jumlahMenungguOwner => bahan
-      .where((item) => item.statusPengajuan == _StatusPengajuan.menungguOwner)
-      .length;
+  // Proses persetujuan atau penolakan oleh Admin.
+  Future<void> _proses(
+    String id, {
+    required bool approved,
+  }) async {
+    final controller = TextEditingController();
 
-  void _tampilkanPesan(String pesan, {bool sukses = false}) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(pesan),
-          backgroundColor: sukses ? primary : const Color(0xFFB94A45),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
+    // Admin wajib mengisi alasan jika menolak pengajuan.
+    if (!approved) {
+      final alasan = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) {
+          return AlertDialog(
+            title: const Text('Tolak Pengajuan'),
+            content: TextField(
+              controller: controller,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: 'Masukkan alasan penolakan...',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  if (controller.text.trim().isEmpty) return;
+                  Navigator.pop(dialogContext, controller.text.trim());
+                },
+                child: const Text('Tolak'),
+              ),
+            ],
+          );
+        },
       );
-  }
 
-  void _konfirmasiPengajuan(int index) {
-    final jumlah = _validasiJumlah(index);
-    if (jumlah == null) return;
+      if (alasan == null) {
+        controller.dispose();
+        return;
+      }
+      controller.text = alasan;
+    }
 
-    if (alasanControllers[index].text.trim().isEmpty) {
-      _tampilkanPesan('Keterangan pengajuan belum diisi.');
+    if (!mounted) {
+      controller.dispose();
       return;
     }
 
     setState(() {
-      bahan[index]
-        ..jumlah = jumlah
-        ..keterangan = alasanControllers[index].text.trim()
-        ..statusPengajuan = _StatusPengajuan.siapPO;
+      sedangMemproses = true;
     });
-    _tampilkanPesan(
-      'Pengajuan ${bahan[index].nama} berhasil dikonfirmasi.',
-      sukses: true,
-    );
-  }
 
-  void _ajukanPO(int index) {
-    setState(() {
-      bahan[index].statusPengajuan = _StatusPengajuan.menungguOwner;
-    });
-    _tampilkanPesan(
-      'PO ${bahan[index].nama} diteruskan kepada Owner.',
-      sukses: true,
-    );
-  }
+    try {
+      // Gunakan method yang memang tersedia di StockFirestoreService.
+      // Method ini memvalidasi status dan menyimpan riwayat keputusan Admin.
+      await StockFirestoreService.decideStockRequest(
+        requestId: id,
+        approved: approved,
+        adminNote: controller.text.trim(),
+      );
 
-  Future<void> _tolakPengajuan(int index) async {
-    final alasanController = TextEditingController();
-    final alasan = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
-        title: const Text(
-          'Tolak Pengajuan PO',
-          style: TextStyle(fontWeight: FontWeight.w800, color: primary),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Berikan alasan penolakan untuk ${bahan[index].nama}.',
-              style: const TextStyle(fontSize: 12, color: muted),
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              approved
+                  ? 'Pengajuan berhasil disetujui Admin.'
+                  : 'Pengajuan berhasil ditolak.',
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: alasanController,
-              autofocus: true,
-              maxLines: 3,
-              decoration: InputDecoration(
-                hintText: 'Tuliskan alasan penolakan...',
-                filled: true,
-                fillColor: background,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
+            backgroundColor: primary,
+            behavior: SnackBarBehavior.floating,
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFB94A45),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              final value = alasanController.text.trim();
-              if (value.isEmpty) return;
-              Navigator.pop(dialogContext, value);
-            },
-            child: const Text('Tolak Pengajuan'),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal memproses pengajuan: $e'),
+            backgroundColor: Colors.red.shade700,
+            behavior: SnackBarBehavior.floating,
           ),
-        ],
-      ),
-    );
-    alasanController.dispose();
-
-    if (!mounted || alasan == null) return;
-
-    setState(() {
-      bahan[index]
-        ..alasanPenolakan = alasan
-        ..statusPengajuan = _StatusPengajuan.ditolak;
-    });
-    _tampilkanPesan(
-      'Pengajuan ${bahan[index].nama} ditolak.',
-    );
-  }
-
-  double? _validasiJumlah(int index) {
-    final teks = jumlahControllers[index].text.trim().replaceAll(',', '.');
-    final jumlah = double.tryParse(teks);
-    if (jumlah == null || jumlah <= 0) {
-      _tampilkanPesan('Masukkan jumlah pembelian yang valid.');
-      return null;
+        );
+      }
+    } finally {
+      controller.dispose();
+      if (mounted) {
+        setState(() {
+          sedangMemproses = false;
+        });
+      }
     }
-    return jumlah;
   }
 
   @override
@@ -249,169 +161,319 @@ class _PengadaanAdminState extends State<PengadaanAdmin> {
     return Scaffold(
       backgroundColor: background,
       body: SafeArea(
-        child: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildHeader(),
-              const SizedBox(height: 22),
-              _buildSummary(),
-              const SizedBox(height: 27),
-              _buildSectionHeader(),
-              const SizedBox(height: 13),
-              _buildFilter(),
-              const SizedBox(height: 16),
-              if (bahanTerfilter.isEmpty)
-                _buildEmptyState()
-              else
-                ...bahanTerfilter.map(
-                  (index) => Padding(
-                    padding: const EdgeInsets.only(bottom: 15),
-                    child: _buildBahanCard(index),
+        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: StockFirestoreService.watchAllStockRequests(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'Gagal memuat pengajuan. '
+                    'Periksa koneksi dan Firestore Rules.\n'
+                    '${snapshot.error}',
+                    textAlign: TextAlign.center,
                   ),
                 ),
-              const SizedBox(height: 5),
-              _buildInfoCard(),
-            ],
-          ),
+              );
+            }
+
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(
+                child: CircularProgressIndicator(color: primary),
+              );
+            }
+
+            final docs = snapshot.data?.docs ?? [];
+
+            final all = docs.map((doc) {
+              return <String, dynamic>{
+                ...doc.data(),
+                '_id': doc.id,
+              };
+            }).toList();
+
+            // Menghitung jumlah berdasarkan status.
+            final waiting = all
+                .where(
+                  (e) =>
+                      _statusLabel('${e['status']}') == 'Menunggu',
+                )
+                .length;
+
+            final approved = all
+                .where(
+                  (e) =>
+                      _statusLabel('${e['status']}') ==
+                      'Disetujui',
+                )
+                .length;
+
+            final query = searchController.text.toLowerCase();
+
+            // Filter pencarian dan status.
+            final filtered = all.where((e) {
+              final name =
+                  '${e['namaBahan'] ?? ''}'.toLowerCase();
+
+              final requester =
+                  '${e['requesterName'] ?? ''}'.toLowerCase();
+
+              final status =
+                  _statusLabel('${e['status']}');
+
+              return (statusAktif == 'Semua' ||
+                      status == statusAktif) &&
+                  (name.contains(query) ||
+                      requester.contains(query));
+            }).toList();
+
+            return ListView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 30),
+              children: [
+                // Header.
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pengadaan',
+                            style: TextStyle(
+                              color: primary,
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            'Kelola pengajuan kebutuhan bahan SAVORA.',
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      width: 45,
+                      height: 45,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5F2E8),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(
+                        Icons.inventory_2_outlined,
+                        color: primary,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 22),
+
+                // Search.
+                TextField(
+                  controller: searchController,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama bahan atau pengaju...',
+                    prefixIcon: const Icon(
+                      Icons.search,
+                      color: primary,
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 17),
+
+                // Ringkasan pengajuan.
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 15,
+                    horizontal: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: const Color(0xFFE8EFEB),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      _summary(
+                        'Total',
+                        '${all.length}',
+                        primary,
+                      ),
+                      _summary(
+                        'Menunggu',
+                        '$waiting',
+                        const Color(0xFFD99A21),
+                      ),
+                      _summary(
+                        'Disetujui',
+                        '$approved',
+                        const Color(0xFF258451),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 24),
+
+                const Text(
+                  'Daftar Pengajuan',
+                  style: TextStyle(
+                    color: primary,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                // Filter status.
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      'Semua',
+                      'Menunggu',
+                      'Disetujui',
+                      'Ditolak',
+                    ].map((s) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(s),
+                          selected: statusAktif == s,
+                          selectedColor: const Color(0xFFDCEBE0),
+                          onSelected: (_) {
+                            setState(() {
+                              statusAktif = s;
+                            });
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+
+                const SizedBox(height: 16),
+
+                if (filtered.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: const Column(
+                      children: [
+                        Icon(
+                          Icons.inventory_2_outlined,
+                          size: 38,
+                          color: muted,
+                        ),
+                        SizedBox(height: 10),
+                        Text(
+                          'Tidak ada pengajuan bahan',
+                          style: TextStyle(
+                            color: primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'Pengajuan dari Kepala Dapur akan muncul di sini.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ...filtered.map((item) => _requestCard(item)),
+
+                const SizedBox(height: 10),
+
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF3ED),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Text(
+                    'Admin dapat memeriksa kebutuhan bahan yang '
+                    'diajukan Kepala Dapur, kemudian menyetujui '
+                    'atau menolak pengajuan tersebut. Pengajuan '
+                    'yang disetujui akan diteruskan kepada Owner '
+                    'sebagai informasi untuk proses pengadaan bahan.',
+                    style: TextStyle(
+                      color: Color(0xFF466B56),
+                      fontSize: 10,
+                      height: 1.5,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildHeader() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(
-            color: const Color(0xFFE5F2E8),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: const Icon(
-            Icons.shopping_bag_outlined,
-            color: primary,
-            size: 24,
-          ),
-        ),
-        const SizedBox(width: 13),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  // Widget ringkasan.
+  Widget _summary(String title, String value, Color color) {
+    return Expanded(
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
-                'Pengadaan',
-                style: TextStyle(
-                  color: primary,
-                  fontSize: 23,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
                 ),
               ),
-              SizedBox(height: 3),
-              Text(
-                'Kelola pengajuan dan kebutuhan pembelian bahan',
-                style: TextStyle(color: muted, fontSize: 11.5),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: muted,
+                    fontSize: 9,
+                  ),
+                ),
               ),
             ],
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSummary() {
-    return Row(
-      children: [
-        Expanded(
-          child: _summaryCard(
-            title: 'Total Bahan',
-            value: '${bahan.length}',
-            icon: Icons.inventory_2_outlined,
-            iconColor: primary,
-            iconBg: const Color(0xFFE5F2E8),
-          ),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: _summaryCard(
-            title: 'Perlu Diproses',
-            value: '$jumlahPerluKonfirmasi',
-            icon: Icons.fact_check_outlined,
-            iconColor: const Color(0xFFD58A32),
-            iconBg: const Color(0xFFFFF1DD),
-          ),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: _summaryCard(
-            title: 'Menunggu Owner',
-            value: '$jumlahMenungguOwner',
-            icon: Icons.hourglass_top_rounded,
-            iconColor: const Color(0xFF60758B),
-            iconBg: const Color(0xFFEAF0F6),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _summaryCard({
-    required String title,
-    required String value,
-    required IconData icon,
-    required Color iconColor,
-    required Color iconBg,
-  }) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 116),
-      padding: const EdgeInsets.fromLTRB(11, 12, 8, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.035),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(icon, color: iconColor, size: 18),
-          ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 5),
           Text(
             value,
             style: const TextStyle(
-              color: Color(0xFF263A30),
-              fontSize: 21,
+              color: primary,
+              fontSize: 19,
               fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: muted,
-              fontSize: 9.5,
-              fontWeight: FontWeight.w600,
             ),
           ),
         ],
@@ -419,90 +481,58 @@ class _PengadaanAdminState extends State<PengadaanAdmin> {
     );
   }
 
-  Widget _buildSectionHeader() {
-    return Row(
-      children: [
-        const Expanded(
-          child: Text(
-            'Daftar Kebutuhan Bahan',
-            style: TextStyle(
-              color: Color(0xFF263A30),
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-        Text(
-          '${bahanTerfilter.length} bahan',
-          style: const TextStyle(
-            color: muted,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
+  // Kartu pengajuan bahan.
+  Widget _requestCard(Map<String, dynamic> item) {
+    final name =
+        '${item['namaBahan'] ?? 'Bahan tidak diketahui'}';
 
-  Widget _buildFilter() {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: List.generate(filter.length, (index) {
-          final selected = filterAktif == index;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: GestureDetector(
-              onTap: () => setState(() => filterAktif = index),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 17,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: selected ? primary : Colors.white,
-                  borderRadius: BorderRadius.circular(30),
-                  border: Border.all(
-                    color: selected ? primary : borderColor,
-                  ),
-                ),
-                child: Text(
-                  filter[index],
-                  style: TextStyle(
-                    color: selected ? Colors.white : const Color(0xFF718078),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
+    final category = '${item['kategori'] ?? '-'}';
+    final unit = '${item['satuan'] ?? 'Pcs'}';
 
-  Widget _buildBahanCard(int index) {
-    final item = bahan[index];
-    final isKritis = item.statusStok == 'Kritis';
-    final statusColor = isKritis
-        ? const Color(0xFFD94F49)
-        : const Color(0xFFC58B32);
-    final statusBg = isKritis
-        ? const Color(0xFFFFEAE8)
-        : const Color(0xFFFFF3DF);
+    final status = _statusLabel(
+      '${item['status'] ?? ''}',
+    );
+
+    final imagePath = '${item['image'] ?? ''}';
+
+    final qty = _formatNumber(item['jumlahDiajukan']);
+    final stock = _formatNumber(item['stokSaatPengajuan']);
+
+    // Tombol tindakan hanya untuk pengajuan yang menunggu Admin.
+    final isWaiting = status == 'Menunggu';
+
+    final statusColor = status == 'Disetujui'
+        ? const Color(0xFF258451)
+        : status == 'Ditolak'
+            ? const Color(0xFFD94F49)
+            : status == 'Menunggu Owner'
+                ? const Color(0xFF4778A8)
+                : const Color(0xFFD99A21);
+
+    // Teks status yang ditampilkan pada kartu.
+    final statusText = status == 'Menunggu'
+        ? 'Menunggu Konfirmasi Admin'
+        : status == 'Menunggu Owner'
+            ? 'Menunggu Persetujuan Owner'
+            : status == 'Disetujui'
+                ? 'Pengajuan Disetujui'
+                : status == 'Ditolak'
+                    ? 'Pengajuan Ditolak'
+                    : status;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(21),
-        border: Border.all(color: borderColor),
+        border: Border.all(
+          color: const Color(0xFFE8EFEB),
+        ),
         boxShadow: [
           BoxShadow(
-            color: primary.withValues(alpha: 0.035),
-            blurRadius: 13,
+            color: primary.withValues(alpha: .035),
+            blurRadius: 12,
             offset: const Offset(0, 4),
           ),
         ],
@@ -513,447 +543,265 @@ class _PengadaanAdminState extends State<PengadaanAdmin> {
           Row(
             children: [
               Container(
-                width: 53,
-                height: 53,
+                width: 76,
+                height: 76,
+                padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: item.warna,
-                  borderRadius: BorderRadius.circular(16),
+                  color: const Color(0xFFEAF3ED),
+                  borderRadius: BorderRadius.circular(17),
                 ),
-                child: Icon(item.icon, color: primary, size: 27),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: FutureBuilder<
+                      DocumentSnapshot<Map<String, dynamic>>>(
+                    future: FirebaseFirestore.instance
+                        .collection(
+                          StockFirestoreService.collectionName,
+                        )
+                        .doc(
+                          StockFirestoreService.documentId(name),
+                        )
+                        .get(),
+                    builder: (context, stockSnapshot) {
+                      final stockImage = imagePath.isNotEmpty
+                          ? imagePath
+                          : stockSnapshot.data
+                                  ?.data()?['image']
+                                  ?.toString() ??
+                              '';
+
+                      if (stockImage.isEmpty) {
+                        return const Icon(
+                          Icons.inventory_2_outlined,
+                          color: primary,
+                          size: 32,
+                        );
+                      }
+
+                      return Image.asset(
+                        stockImage,
+                        fit: BoxFit.contain,
+                       errorBuilder: (context, error, stackTrace) {
+                      return const Icon(
+                        Icons.inventory_2_outlined,
+                        color: primary,
+                        size: 32,
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
               ),
+
               const SizedBox(width: 12),
+
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.nama,
+                      name,
                       style: const TextStyle(
                         color: Color(0xFF29372F),
-                        fontSize: 14,
+                        fontSize: 13,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      item.kategori,
-                      style: const TextStyle(color: muted, fontSize: 10.5),
+                      category,
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 10,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Diajukan oleh: '
+                      '${item['requesterName'] ?? 'Kepala Dapur'}',
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 10,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  item.statusStok,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 17),
+
+          const SizedBox(height: 15),
+
+          // Informasi stok dan jumlah pengajuan.
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: const Color(0xFFF7FAF8),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(13),
             ),
-            child: Row(
+            child: Column(
               children: [
-                Expanded(
-                  child: _stockInfo('Stok saat ini', item.stok),
+                _infoRow(
+                  'Stok saat pengajuan',
+                  '$stock $unit',
                 ),
-                Container(width: 1, height: 32, color: borderColor),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _stockInfo('Stok minimum', item.minimum),
+                const SizedBox(height: 9),
+                _infoRow(
+                  'Jumlah diajukan',
+                  '$qty $unit',
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 17),
+
+          const SizedBox(height: 12),
+
           const Text(
-            'Rencana Pembelian',
+            'Catatan Kepala Dapur',
             style: TextStyle(
               color: primary,
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: jumlahControllers[index],
-            enabled: item.statusPengajuan == _StatusPengajuan.menungguAdmin,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: _inputDecoration(
-              hint: 'Masukkan jumlah pembelian',
-              suffix: item.satuan,
-              prefixIcon: Icons.add_shopping_cart_outlined,
-            ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            '${item['catatan'] ?? '-'}',
             style: const TextStyle(
-              color: Color(0xFF29372F),
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+              color: muted,
+              fontSize: 11,
+              height: 1.5,
             ),
           ),
-          const SizedBox(height: 14),
-          const Text(
-            'Alasan Pengajuan',
-            style: TextStyle(
-              color: Color(0xFF35473D),
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: alasanControllers[index],
-            enabled: item.statusPengajuan == _StatusPengajuan.menungguAdmin,
-            maxLines: 3,
-            decoration: _inputDecoration(
-              hint: 'Tuliskan alasan kebutuhan pembelian...',
-              prefixIcon: Icons.notes_rounded,
-            ),
-            style: const TextStyle(
-              color: Color(0xFF526158),
-              fontSize: 11.5,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 14),
-          _buildStatus(item.statusPengajuan),
-          if (item.statusPengajuan == _StatusPengajuan.ditolak &&
-              item.alasanPenolakan != null) ...[
-            const SizedBox(height: 9),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF5F4),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFF4D9D6)),
+
+          if ('${item['catatanAdmin'] ?? ''}'.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Text(
+              'Catatan Admin',
+              style: TextStyle(
+                color: primary,
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
               ),
-              child: Text(
-                'Alasan penolakan: ${item.alasanPenolakan}',
-                style: const TextStyle(
-                  color: Color(0xFF9F4842),
-                  fontSize: 10.5,
-                  height: 1.4,
-                ),
+            ),
+            Text(
+              '${item['catatanAdmin']}',
+              style: const TextStyle(
+                color: muted,
+                fontSize: 11,
               ),
             ),
           ],
-          const SizedBox(height: 14),
-          _buildActionButton(index),
+
+          const SizedBox(height: 13),
+
+          // Label status pengajuan.
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: .10),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Text(
+              statusText,
+              style: TextStyle(
+                color: statusColor,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+
+          // Tombol hanya muncul jika masih menunggu Admin.
+          if (isWaiting) ...[
+            const SizedBox(height: 13),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: sedangMemproses
+                        ? null
+                        : () => _proses(
+                              '${item['_id']}',
+                              approved: false,
+                            ),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 16,
+                    ),
+                    label: const Text('Tolak'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFFB94A45),
+                      side: const BorderSide(
+                        color: Color(0xFFE8B8B4),
+                        width: 1,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(width: 9),
+
+                Expanded(
+                  flex: 2,
+                  child: ElevatedButton.icon(
+                    onPressed: sedangMemproses
+                        ? null
+                        : () => _proses(
+                              '${item['_id']}',
+                              approved: true,
+                            ),
+                    icon: const Icon(
+                      Icons.check_circle_outline,
+                      size: 16,
+                    ),
+                    label: const Text('Setujui'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 
-  InputDecoration _inputDecoration({
-    required String hint,
-    String? suffix,
-    IconData? prefixIcon,
-  }) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(color: Color(0xFFA3AEA8), fontSize: 11),
-      suffixText: suffix,
-      prefixIcon: prefixIcon == null
-          ? null
-          : Icon(prefixIcon, color: const Color(0xFF8A9A90), size: 18),
-      filled: true,
-      fillColor: const Color(0xFFF7FAF8),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: Color(0xFFEDF2EE)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: primary, width: 1.2),
-      ),
-      disabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: Color(0xFFEDF2EE)),
-      ),
-    );
-  }
-
-  Widget _stockInfo(String title, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  // Baris informasi.
+  Widget _infoRow(String title, String value) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(title, style: const TextStyle(color: muted, fontSize: 10)),
-        const SizedBox(height: 5),
+        Text(
+          title,
+          style: const TextStyle(
+            color: muted,
+            fontSize: 10,
+          ),
+        ),
         Text(
           value,
           style: const TextStyle(
-            color: Color(0xFF35473D),
-            fontSize: 13,
+            color: primary,
+            fontSize: 11,
             fontWeight: FontWeight.w800,
           ),
         ),
       ],
     );
   }
-
-  Widget _buildStatus(_StatusPengajuan status) {
-    final Color color;
-    final Color bg;
-    final IconData icon;
-    final String label;
-
-    switch (status) {
-      case _StatusPengajuan.menungguAdmin:
-        color = const Color(0xFFC58B32);
-        bg = const Color(0xFFFFF4E2);
-        icon = Icons.schedule_rounded;
-        label = 'Menunggu Konfirmasi Admin';
-      case _StatusPengajuan.siapPO:
-        color = const Color(0xFF397B52);
-        bg = const Color(0xFFE8F4EA);
-        icon = Icons.check_circle_outline_rounded;
-        label = 'Terkonfirmasi · Siap diajukan ke Owner';
-      case _StatusPengajuan.menungguOwner:
-        color = const Color(0xFF60758B);
-        bg = const Color(0xFFEDF2F7);
-        icon = Icons.hourglass_top_rounded;
-        label = 'Menunggu Persetujuan Owner';
-      case _StatusPengajuan.ditolak:
-        color = const Color(0xFFB94A45);
-        bg = const Color(0xFFFFECEA);
-        icon = Icons.cancel_outlined;
-        label = 'Pengajuan Ditolak Admin';
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 17),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActionButton(int index) {
-    final status = bahan[index].statusPengajuan;
-
-    if (status == _StatusPengajuan.menungguAdmin) {
-      return Row(
-        children: [
-          Expanded(
-            child: SizedBox(
-              height: 46,
-              child: OutlinedButton.icon(
-                onPressed: () => _tolakPengajuan(index),
-                icon: const Icon(Icons.close_rounded, size: 17),
-                label: const Text(
-                  'Tolak',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFB94A45),
-                  side: const BorderSide(color: Color(0xFFE8B8B4)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 9),
-          Expanded(
-            flex: 2,
-            child: SizedBox(
-              height: 46,
-              child: ElevatedButton.icon(
-                onPressed: () => _konfirmasiPengajuan(index),
-                icon: const Icon(Icons.check_circle_outline_rounded, size: 17),
-                label: const Text(
-                  'Setujui Pengajuan',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      );
-    }
-
-    final bool siapDiajukan = status == _StatusPengajuan.siapPO;
-    final String label;
-    final IconData icon;
-    final VoidCallback? action;
-
-    if (siapDiajukan) {
-      label = 'Teruskan PO kepada Owner';
-      icon = Icons.send_rounded;
-      action = () => _ajukanPO(index);
-    } else if (status == _StatusPengajuan.menungguOwner) {
-      label = 'Menunggu Persetujuan Owner';
-      icon = Icons.hourglass_top_rounded;
-      action = null;
-    } else {
-      label = 'Pengajuan Telah Ditolak';
-      icon = Icons.cancel_outlined;
-      action = null;
-    }
-
-    return SizedBox(
-      width: double.infinity,
-      height: 46,
-      child: ElevatedButton.icon(
-        onPressed: action,
-        icon: Icon(icon, size: 17),
-        label: Text(
-          label,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: primary,
-          disabledBackgroundColor: const Color(0xFFE8EEEA),
-          foregroundColor: Colors.white,
-          disabledForegroundColor: const Color(0xFF87958D),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(25),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: borderColor),
-      ),
-      child: const Column(
-        children: [
-          Icon(Icons.inventory_2_outlined, color: muted, size: 35),
-          SizedBox(height: 10),
-          Text(
-            'Tidak ada bahan pada kategori ini',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Color(0xFF526158),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAF3ED),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDDEBE1)),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, color: primary, size: 20),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Halaman ini digunakan Admin untuk memeriksa kebutuhan bahan, menyetujui atau menolak pengajuan PO, serta meneruskan pengajuan yang disetujui kepada Owner.',
-              style: TextStyle(
-                color: Color(0xFF466B56),
-                fontSize: 10.5,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-enum _StatusPengajuan {
-  menungguAdmin,
-  siapPO,
-  menungguOwner,
-  ditolak,
-}
-
-class _BahanPengadaan {
-  final String nama;
-  final String kategori;
-  final String stok;
-  final String minimum;
-  final IconData icon;
-  final Color warna;
-  final String satuan;
-  final String statusStok;
-
-  double jumlah;
-  String keterangan;
-  String? alasanPenolakan;
-  // Status awal setiap pengajuan adalah menunggu pemeriksaan Admin.
-  _StatusPengajuan statusPengajuan = _StatusPengajuan.menungguAdmin;
-
-  _BahanPengadaan({
-    required this.nama,
-    required this.kategori,
-    required this.stok,
-    required this.minimum,
-    required this.icon,
-    required this.warna,
-    required this.jumlah,
-    required this.satuan,
-    required this.keterangan,
-    required this.statusStok,
-  
-  });
 }

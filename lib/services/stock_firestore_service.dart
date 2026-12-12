@@ -121,6 +121,15 @@ class StockFirestoreService {
 
     final userDoc = await _db.collection('users').doc(user.uid).get();
     final userData = userDoc.data() ?? <String, dynamic>{};
+
+    // Pastikan hanya akun dengan role Kepala Dapur yang dapat mengajukan bahan.
+    final requesterRole = (userData['role'] ?? '').toString().trim();
+    if (requesterRole != 'kepala_dapur') {
+      throw StateError(
+        'Akun ini tidak memiliki role Kepala Dapur.',
+      );
+    }
+
     final requesterName =
         (userData['nama'] ?? user.displayName ?? 'Kepala Dapur').toString();
 
@@ -133,7 +142,7 @@ class StockFirestoreService {
       'requesterUid': user.uid,
       'requesterName': requesterName,
       'requesterEmail': user.email ?? '',
-      'requesterRole': (userData['role'] ?? 'kepala_dapur').toString(),
+      'requesterRole': requesterRole,
       'namaBahan': name,
       'kategori': category,
       'satuan': unit,
@@ -304,12 +313,268 @@ class StockFirestoreService {
     }
     await batch.commit();
   }
+  
+   // ================= NOTIFIKASI DAN PERSETUJUAN OWNER =================
 
-  static double _asDouble(dynamic value) {
-    if (value is num) return value.toDouble();
-    if (value == null) return 0;
-    return double.tryParse(value.toString().replaceAll(',', '.')) ?? 0;
+  static const String ownerNotificationCollection = 'notifikasi_owner';
+  static const String adminResultNotificationCollection =
+      'notifikasi_admin';
+  static const String dapurNotificationCollection = 'notifikasi_kepala_dapur';
+
+  // Mengambil pengajuan yang sudah disetujui Admin dan menunggu Owner.
+  static Stream<QuerySnapshot<Map<String, dynamic>>>
+      watchOwnerPendingRequests() {
+    return _db
+        .collection(requestCollectionName)
+        .where('status', isEqualTo: 'Menunggu Persetujuan Owner')
+        .orderBy('createdAt', descending: true)
+        .snapshots();
   }
+
+  // Admin meneruskan pengajuan ke Owner.
+  static Future<void> forwardRequestToOwner({
+    required String requestId,
+    required String adminNote,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Sesi Admin tidak ditemukan.');
+
+    final userSnapshot = await _db.collection('users').doc(user.uid).get();
+    final role = (userSnapshot.data()?['role'] ?? '').toString();
+    if (role != 'admin') {
+      throw StateError('Hanya Admin yang dapat meneruskan pengajuan.');
+    }
+
+    final requestRef = _db.collection(requestCollectionName).doc(requestId);
+    final notificationRef =
+        _db.collection(ownerNotificationCollection).doc();
+
+    await _db.runTransaction((transaction) async {
+      final snapshot = await transaction.get(requestRef);
+      if (!snapshot.exists) throw StateError('Pengajuan tidak ditemukan.');
+
+      final data = snapshot.data()!;
+      if (data['status'] != 'Menunggu Konfirmasi Admin') {
+        throw StateError('Pengajuan ini sudah diproses Admin.');
+      }
+
+      final history = List<Map<String, dynamic>>.from(
+        (data['riwayatStatus'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e)),
+      );
+
+      history.add({
+        'status': 'Menunggu Persetujuan Owner',
+        'olehUid': user.uid,
+        'olehRole': 'admin',
+        'waktu': Timestamp.now(),
+      });
+
+      transaction.update(requestRef, {
+        'status': 'Menunggu Persetujuan Owner',
+        'catatanAdmin': adminNote,
+        'adminUid': user.uid,
+        'adminName': user.displayName ?? 'Admin',
+        'waktuKonfirmasiAdmin': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        'riwayatStatus': history,
+      });
+
+      transaction.set(notificationRef, {
+        'requestId': requestId,
+        'title': 'PO Menunggu Persetujuan',
+        'message':
+            'Admin meneruskan pengajuan ${data['namaBahan'] ?? 'bahan'} untuk diperiksa.',
+        'type': 'persetujuan',
+        'recipientRole': 'owner',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  // Owner mengambil keputusan: menyetujui atau menolak.
+  static Future<void> decideOwnerRequest({
+    required String requestId,
+    required bool approved,
+    required String note,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Sesi Owner tidak ditemukan.');
+
+    final userSnapshot = await _db.collection('users').doc(user.uid).get();
+    final userData = userSnapshot.data() ?? {};
+    if ((userData['role'] ?? '').toString() != 'owner') {
+      throw StateError('Hanya Owner yang dapat memutuskan pengajuan.');
+    }
+
+    final requestRef = _db.collection(requestCollectionName).doc(requestId);
+    final adminNotifRef =
+        _db.collection(adminResultNotificationCollection).doc();
+    final dapurNotifRef =
+        _db.collection(dapurNotificationCollection).doc();
+
+    await _db.runTransaction((transaction) async {
+      final snapshot = await transaction.get(requestRef);
+      if (!snapshot.exists) throw StateError('Pengajuan tidak ditemukan.');
+
+      final data = snapshot.data()!;
+      if (data['status'] != 'Menunggu Persetujuan Owner') {
+        throw StateError('Pengajuan ini sudah diputuskan atau tidak tersedia.');
+      }
+
+      final newStatus = approved ? 'Disetujui Owner' : 'Ditolak Owner';
+      final history = List<Map<String, dynamic>>.from(
+        (data['riwayatStatus'] as List? ?? [])
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e)),
+      );
+
+      history.add({
+        'status': newStatus,
+        'olehUid': user.uid,
+        'olehRole': 'owner',
+        'waktu': Timestamp.now(),
+      });
+
+      final bahan = (data['namaBahan'] ?? 'pengajuan bahan').toString();
+      final keputusan = approved ? 'menyetujui' : 'menolak';
+
+      transaction.update(requestRef, {
+        'status': newStatus,
+        'keputusanOwner': approved ? 'Disetujui' : 'Ditolak',
+        'catatanOwner': note,
+        'ownerUid': user.uid,
+        'ownerName': (userData['nama'] ?? user.displayName ?? 'Owner').toString(),
+        'waktuKeputusanOwner': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+        'riwayatStatus': history,
+      });
+
+      transaction.set(adminNotifRef, {
+        'requestId': requestId,
+        'title': approved ? 'PO Disetujui Owner' : 'PO Ditolak Owner',
+        'message': 'Owner $keputusan pengajuan $bahan.',
+        'type': 'hasil_persetujuan_owner',
+        'recipientRole': 'admin',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      transaction.set(dapurNotifRef, {
+        'requestId': requestId,
+        'title': approved ? 'Pengajuan Bahan Disetujui' : 'Pengajuan Bahan Ditolak',
+        'message': 'Owner $keputusan pengajuan $bahan.',
+        'type': 'hasil_persetujuan_owner',
+        'recipientUid': data['requesterUid'],
+        'recipientRole': 'kepala_dapur',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> watchOwnerNotifications() {
+    return _db
+        .collection(ownerNotificationCollection)
+        .where('recipientRole', isEqualTo: 'owner')
+        .orderBy('createdAt', descending: true)
+        .snapshots();
+  }
+
+  static Future<void> markOwnerNotificationAsRead(String id) async {
+    await _db.collection(ownerNotificationCollection).doc(id).update({
+      'isRead': true,
+      'readAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  static Stream<QuerySnapshot<Map<String, dynamic>>> watchDapurNotifications() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return const Stream.empty();
+
+    return _db
+        .collection(dapurNotificationCollection)
+        .where('recipientUid', isEqualTo: user.uid)
+        .orderBy('createdAt', descending: true)
+        .snapshots();
+  }
+
+  // Memproses persetujuan atau penolakan pengajuan oleh Admin.
+static Future<void> decideStockRequest({
+  required String requestId,
+  required bool approved,
+  required String adminNote,
+}) async {
+  final admin = FirebaseAuth.instance.currentUser;
+
+  if (admin == null) {
+    throw StateError('Sesi Admin tidak ditemukan. Silakan login ulang.');
+  }
+
+  final adminDoc = await _db.collection('users').doc(admin.uid).get();
+  final adminData = adminDoc.data() ?? <String, dynamic>{};
+
+  if (adminData['role'] != 'admin') {
+    throw StateError('Akun ini tidak memiliki akses sebagai Admin.');
+  }
+
+  final requestRef = _db
+      .collection(requestCollectionName)
+      .doc(requestId);
+
+  await _db.runTransaction((transaction) async {
+    final snapshot = await transaction.get(requestRef);
+
+    if (!snapshot.exists) {
+      throw StateError('Pengajuan tidak ditemukan.');
+    }
+
+    final data = snapshot.data()!;
+
+    if (data['status'] != 'Menunggu Konfirmasi Admin') {
+      throw StateError('Pengajuan ini sudah diproses.');
+    }
+
+    final newStatus = approved
+        ? 'Menunggu Persetujuan Owner'
+        : 'Ditolak Admin';
+
+    final history = List<Map<String, dynamic>>.from(
+      (data['riwayatStatus'] as List? ?? [])
+          .whereType<Map>()
+          .map((entry) => Map<String, dynamic>.from(entry)),
+    );
+
+    history.add({
+      'status': newStatus,
+      'olehUid': admin.uid,
+      'olehRole': 'admin',
+      'waktu': Timestamp.now(),
+    });
+
+    transaction.update(requestRef, {
+      'status': newStatus,
+      'catatanAdmin': adminNote,
+      'adminUid': admin.uid,
+      'adminName': adminData['nama'] ?? admin.displayName ?? 'Admin',
+      'waktuKonfirmasiAdmin': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+      'riwayatStatus': history,
+    });
+  });
+}
+
+static double _asDouble(dynamic value) {
+  if (value is num) return value.toDouble();
+  if (value == null) return 0;
+
+  return double.tryParse(
+        value.toString().replaceAll(',', '.'),
+      ) ??
+      0;
+}
 
   static String _formatNumber(double value) =>
       value == value.roundToDouble() ? value.toInt().toString() : value.toString();

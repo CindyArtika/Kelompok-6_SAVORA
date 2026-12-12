@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:tubes_pemmob/widgets/savora_loading.dart';
 import 'package:tubes_pemmob/owner/notification_owner.dart';
 import 'package:tubes_pemmob/owner/profile_owner.dart';
+import 'package:tubes_pemmob/owner/persetujuan_owner.dart';
+
 
 class OwnerHome extends StatefulWidget {
   const OwnerHome({super.key});
@@ -15,7 +17,7 @@ class _OwnerHomeState extends State<OwnerHome> {
   static const Color background = Color(0xFFF4F8F5);
   static const Color textColor = Color(0xFF17212D);
   static const Color muted = Color(0xFF758078);
-  static const Color lightGreen = Color(0xFFE1F0DE);
+
 
   int _selectedIndex = 0;
   bool _isLoading = true;
@@ -1010,52 +1012,21 @@ class _OwnerHomeState extends State<OwnerHome> {
 
   // ================= HALAMAN LAIN =================
 
-  Widget _buildOtherPage() {
-    return Column(
-      children: [
-        _buildHeader(),
-        Expanded(
-          child: Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 90,
-                  height: 90,
-                  decoration: BoxDecoration(
-                    color: lightGreen,
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: Icon(
-                    _menuIcons[_selectedIndex],
-                    size: 45,
-                    color: primary,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  _menuNames[_selectedIndex],
-                  style: const TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w800,
-                    color: primary,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Halaman ini akan kita buat berikutnya.',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: muted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
+ Widget _buildOtherPage() {
+  if (_selectedIndex == 1) {
+    return const PersetujuanOwner();
   }
+
+  return Center(
+    child: Text(
+      'Halaman ${_menuNames[_selectedIndex]} akan dibuat berikutnya.',
+      style: const TextStyle(
+        color: muted,
+        fontSize: 14,
+      ),
+    ),
+  );
+}
 
   // ================= BOTTOM NAVIGATION =================
 

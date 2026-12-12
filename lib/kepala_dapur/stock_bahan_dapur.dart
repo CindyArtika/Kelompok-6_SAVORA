@@ -211,18 +211,29 @@ class _StokBahanDapurState extends State<StokBahanDapur> {
 
   List<Map<String, dynamic>> _stocks = [];
 
+  // Bahan dengan pengajuan aktif tidak ditampilkan lagi pada daftar stok.
+  Set<String> _activeRequestNames = {};
+
+  String _normalizeStockName(String value) =>
+      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
   List<Map<String, dynamic>> get _filteredStocks {
     return _stocks.where((item) {
-      final name = item['name'].toString().toLowerCase();
+      final rawName = (item['name'] ?? '').toString();
+      final name = rawName.toLowerCase();
+      final alreadyRequested =
+          _activeRequestNames.contains(_normalizeStockName(rawName));
       final matchesSearch = name.contains(_searchQuery.toLowerCase());
       final matchesCategory = _selectedCategory == 'Semua' ||
           item['category'] == _selectedCategory;
       final matchesStatus =
           _selectedStatus == 'Semua' || item['status'] == _selectedStatus;
 
-      return matchesSearch && matchesCategory && matchesStatus;
+      return !alreadyRequested &&
+          matchesSearch &&
+          matchesCategory &&
+          matchesStatus;
     }).toList();
-    
   }
 
   @override
@@ -242,26 +253,64 @@ class _StokBahanDapurState extends State<StokBahanDapur> {
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
+
         _stocks = snapshot.data!.docs
             .map((doc) => StockFirestoreService.normalize(doc.data()))
             .toList();
-        return Container(
-          color: background,
-          child: Column(
-            children: [
-              _buildHeader(),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: _buildSearch(),
+
+        // Pantau pengajuan milik pengguna yang sedang masuk.
+        return StreamBuilder(
+          stream: StockFirestoreService.watchMyStockRequests(),
+          builder: (context, requestSnapshot) {
+            if (requestSnapshot.hasError) {
+              return const Center(
+                child: Text('Gagal memeriksa status pengajuan stok.'),
+              );
+            }
+            if (!requestSnapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            final activeNames = <String>{};
+            for (final doc in requestSnapshot.data!.docs) {
+              final request = doc.data();
+              final status =
+                  (request['status'] ?? '').toString().toLowerCase();
+              final isRejected = status.contains('ditolak');
+              final isCancelled = status.contains('dibatalkan') ||
+                  status.contains('cancelled');
+
+              // Bahan ditampilkan kembali hanya setelah pengajuan ditolak
+              // atau dibatalkan.
+              if (!isRejected && !isCancelled) {
+                final requestName =
+                    (request['namaBahan'] ?? request['name'] ?? '').toString();
+                if (requestName.trim().isNotEmpty) {
+                  activeNames.add(_normalizeStockName(requestName));
+                }
+              }
+            }
+            _activeRequestNames = activeNames;
+
+            return Container(
+              color: background,
+              child: Column(
+                children: [
+                  _buildHeader(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    child: _buildSearch(),
+                  ),
+                  _buildTopTabs(),
+                  Expanded(
+                    child: _selectedTab == 0
+                        ? _buildStockTab()
+                        : _buildRequestTab(),
+                  ),
+                ],
               ),
-              _buildTopTabs(),
-              Expanded(
-                child: _selectedTab == 0
-                    ? _buildStockTab()
-                    : _buildRequestTab(),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
     );
@@ -1481,6 +1530,17 @@ Widget _stockImage(
                 ? const Color(0xFFE1F3E3)
                 : const Color(0xFFFFF1D6);
 
+        // Ambil gambar dari data stok berdasarkan nama bahan.
+        // Cara ini juga mendukung pengajuan lama tanpa mengubah dokumen Firestore.
+        final matchingStocks = _stocks.where(
+          (stock) => _normalizeStockName(
+            (stock['name'] ?? '').toString(),
+          ) == _normalizeStockName(namaBahan),
+        );
+        final historyImageItem = matchingStocks.isNotEmpty
+            ? matchingStocks.first
+            : <String, dynamic>{};
+
         return Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(13),
@@ -1499,18 +1559,11 @@ Widget _stockImage(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
+              _stockImage(
+                historyImageItem,
                 width: 43,
                 height: 43,
-                decoration: BoxDecoration(
-                  color: lightGreen,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.inventory_2_outlined,
-                  color: primary,
-                  size: 21,
-                ),
+                radius: 13,
               ),
               const SizedBox(width: 11),
               Expanded(
