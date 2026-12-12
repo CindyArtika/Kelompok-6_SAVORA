@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -14,7 +18,6 @@ class LabaRugiAdmin extends StatefulWidget {
 
 class _LabaRugiAdminState extends State<LabaRugiAdmin> {
   static const Color primary = Color(0xFF143C2D);
-  static const Color background = Color(0xFFF4F8F5);
   static const Color muted = Color(0xFF758078);
   static const Color incomeColor = Color(0xFF27804B);
   static const Color expenseColor = Color(0xFFC75A48);
@@ -130,6 +133,69 @@ Future<void> _showTransactionForm({
   final descriptionController = TextEditingController(
     text: (initial?['description'] ?? '').toString(),
   );
+
+  String? imagePath = initial?['gambar']?.toString();
+  bool isPickingImage = false;
+
+  Future<void> pickTransactionImage(
+      StateSetter setSheetState,
+      ) async {
+    try {
+      final picker = ImagePicker();
+
+      final XFile? pickedFile = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+        maxWidth: 1600,
+      );
+
+      if (pickedFile == null) return;
+
+      final file = File(pickedFile.path);
+      final size = await file.length();
+
+      if (size > 5 * 1024 * 1024) {
+        if (mounted) {
+          _message('Ukuran foto maksimal 5 MB.');
+        }
+        return;
+      }
+
+      setSheetState(() {
+        isPickingImage = true;
+      });
+
+      final directory = await getApplicationDocumentsDirectory();
+
+      final imageDirectory = Directory(
+        '${directory.path}/bukti_transaksi',
+      );
+
+      if (!await imageDirectory.exists()) {
+        await imageDirectory.create(recursive: true);
+      }
+
+      final fileName =
+          'bukti_${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+      final savedFile = await file.copy(
+        '${imageDirectory.path}/$fileName',
+      );
+
+      setSheetState(() {
+        imagePath = savedFile.path;
+        isPickingImage = false;
+      });
+    } catch (e) {
+      setSheetState(() {
+        isPickingImage = false;
+      });
+
+      if (mounted) {
+        _message('Gagal memilih foto: $e');
+      }
+    }
+  }
 
   await showModalBottomSheet<void>(
     context: context,
@@ -270,7 +336,7 @@ Future<void> _showTransactionForm({
 
                     _fieldLabel('Kategori'),
                     DropdownButtonFormField<String>(
-                      value: category,
+                      initialValue: category,
                       decoration: _inputDecoration('Pilih kategori'),
                       items: categories.map((e) {
                         return DropdownMenuItem(
@@ -346,6 +412,103 @@ Future<void> _showTransactionForm({
                       ),
                     ),
 
+                    const SizedBox(height: 16),
+
+                    _fieldLabel('Bukti Transaksi (opsional)'),
+
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAF8),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: const Color(0xFFE1E8E2),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          if (imagePath != null && File(imagePath!).existsSync())
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.file(
+                                File(imagePath!),
+                                height: 170,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
+                            )
+                          else
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 18),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    Icons.receipt_long_outlined,
+                                    size: 42,
+                                    color: Color(0xFF27804B),
+                                  ),
+                                  SizedBox(height: 8),
+                                  Text(
+                                    'Belum ada foto bukti transaksi',
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          const SizedBox(height: 12),
+
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: isPickingImage
+                                  ? null
+                                  : () => pickTransactionImage(setSheetState),
+                              icon: isPickingImage
+                                  ? const SizedBox(
+                                width: 17,
+                                height: 17,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                                  : const Icon(Icons.add_photo_alternate_outlined),
+                              label: Text(
+                                imagePath == null
+                                    ? 'Tambah Foto Bukti'
+                                    : 'Ganti Foto Bukti',
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: primary,
+                                side: const BorderSide(color: primary),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          if (imagePath != null)
+                            TextButton.icon(
+                              onPressed: () {
+                                setSheetState(() {
+                                  imagePath = null;
+                                });
+                              },
+                              icon: const Icon(Icons.delete_outline),
+                              label: const Text('Hapus Foto'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: expenseColor,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+
                     const SizedBox(height: 22),
 
                     SizedBox(
@@ -377,6 +540,7 @@ Future<void> _showTransactionForm({
                             'category': category,
                             'description':
                                 descriptionController.text.trim(),
+                            'gambar': imagePath,
                             'date': Timestamp.fromDate(date),
                             'updatedAt':
                                 FieldValue.serverTimestamp(),
@@ -396,7 +560,7 @@ Future<void> _showTransactionForm({
                                   .update(transactionData);
                             }
 
-                            if (!mounted) return;
+                            if (!context.mounted) return;
 
                             Navigator.pop(sheetContext);
 
@@ -448,12 +612,6 @@ Future<void> _showTransactionForm({
   Widget _fieldLabel(String text) => Padding(padding: const EdgeInsets.only(bottom: 7), child: Text(text, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: primary)));
   InputDecoration _inputDecoration(String hint) => InputDecoration(hintText: hint, filled: true, fillColor: const Color(0xFFF8FAF8), contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14), border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE1E8E2))), enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE1E8E2))), focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: primary, width: 1.4)));
 
-  Future<void> _delete(String id) async {
-    final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Hapus transaksi?'), content: const Text('Transaksi ini akan dihapus permanen.'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')), ElevatedButton(onPressed: () => Navigator.pop(context, true), style: ElevatedButton.styleFrom(backgroundColor: expenseColor, foregroundColor: Colors.white), child: const Text('Hapus'))]));
-    if (confirm != true) return;
-    try { await _transactions.doc(id).delete(); if (mounted) _message('Transaksi berhasil dihapus.'); } catch (e) { if (mounted) _message('Gagal menghapus transaksi: $e'); }
-  }
-
   Future<void> _chooseCustomRange() async {
     final picked = await showDateRangePicker(context: context, firstDate: DateTime(2020), lastDate: DateTime(2100), initialDateRange: _customStart != null && _customEnd != null ? DateTimeRange(start: _customStart!, end: _customEnd!) : null);
     if (picked != null) setState(() { _period = 'Pilih tanggal'; _customStart = picked.start; _customEnd = picked.end; });
@@ -471,8 +629,13 @@ Future<void> _showTransactionForm({
         if (snapshot.hasError) return _stateMessage(Icons.cloud_off_outlined, 'Gagal memuat transaksi', 'Periksa koneksi dan izin Firestore.\n${snapshot.error}');
         if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator(color: primary));
         final docs = _filtered(snapshot.data?.docs ?? []);
-        final income = docs.where((d) => d.data()['type'] == 'income').fold<double>(0, (sum, d) => sum + _amount(d.data()));
-        final expense = docs.where((d) => d.data()['type'] == 'expense').fold<double>(0, (sum, d) => sum + _amount(d.data()));
+        final income = docs
+            .where((d) => d.data()['type'] == 'income')
+            .fold<double>(0, (total, d) => total + _amount(d.data()));
+
+        final expense = docs
+            .where((d) => d.data()['type'] == 'expense')
+            .fold<double>(0, (total, d) => total + _amount(d.data()));
         final profit = income - expense;
         final margin = income == 0 ? 0.0 : profit / income * 100;
         return RefreshIndicator(color: primary, onRefresh: () async { await _transactions.get(const GetOptions(source: Source.server)); }, child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 28), children: [
@@ -619,9 +782,648 @@ Widget _chart(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
 
   Widget _transactionFilters() => SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: ['Semua', 'Pendapatan', 'Pengeluaran'].map((v) => Padding(padding: const EdgeInsets.only(right: 7), child: ChoiceChip(label: Text(v), selected: _typeFilter == v, onSelected: (_) => setState(() => _typeFilter = v), selectedColor: const Color(0xFFDCEBDD), labelStyle: TextStyle(color: _typeFilter == v ? primary : muted, fontSize: 11)))).toList()));
 
-  Widget _transactionTile(QueryDocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data(); final income = data['type'] == 'income'; final color = income ? incomeColor : expenseColor;
-    return Container(margin: const EdgeInsets.only(bottom: 9), padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)), child: Row(children: [Container(width: 40, height: 40, decoration: BoxDecoration(color: color.withValues(alpha: .10), borderRadius: BorderRadius.circular(12)), child: Icon(income ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, color: color)), const SizedBox(width: 11), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text((data['category'] ?? 'Tanpa kategori').toString(), style: const TextStyle(fontWeight: FontWeight.w800, color: primary, fontSize: 13)), const SizedBox(height: 3), Text((data['description'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 11)), const SizedBox(height: 3), Text(_formatDate(_dateOf(data)), style: const TextStyle(color: muted, fontSize: 10))])), const SizedBox(width: 5), Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text('${income ? '+' : '-'}${_rupiah(_amount(data))}', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12)), PopupMenuButton<String>(padding: EdgeInsets.zero, onSelected: (v) { if (v == 'edit') _showTransactionForm(id: doc.id, initial: data); if (v == 'delete') _delete(doc.id); }, itemBuilder: (_) => const [PopupMenuItem(value: 'edit', child: Text('Ubah')), PopupMenuItem(value: 'delete', child: Text('Hapus'))], child: const Icon(Icons.more_horiz, color: muted, size: 21))]) ]));
+
+  void _showTransactionDetail(Map<String, dynamic> data) {
+    final income = data['type'] == 'income';
+    final imagePath = data['gambar']?.toString();
+
+    final hasImage = imagePath != null &&
+        imagePath.isNotEmpty &&
+        File(imagePath).existsSync();
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        return DraggableScrollableSheet(
+          initialChildSize: 0.82,
+          minChildSize: 0.55,
+          maxChildSize: 0.95,
+          builder: (context, scrollController) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFFF7FAF7),
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(30),
+                ),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  children: [
+                    // HEADER
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 13, 20, 10),
+                      child: Column(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 5,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD6DED8),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          ),
+                          const SizedBox(height: 17),
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Detail Transaksi',
+                                  style: TextStyle(
+                                    fontSize: 21,
+                                    fontWeight: FontWeight.w900,
+                                    color: primary,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () =>
+                                    Navigator.pop(sheetContext),
+                                icon: const Icon(Icons.close_rounded),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // KONTEN
+                    Expanded(
+                      child: ListView(
+                        controller: scrollController,
+                        padding: const EdgeInsets.fromLTRB(
+                          20, 5, 20, 25,
+                        ),
+                        children: [
+                          // KARTU NOMINAL
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: primary,
+                              borderRadius: BorderRadius.circular(23),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: primary.withValues(alpha: 0.13),
+                                  blurRadius: 18,
+                                  offset: const Offset(0, 7),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 45,
+                                      height: 45,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.13,
+                                        ),
+                                        borderRadius:
+                                        BorderRadius.circular(14),
+                                      ),
+                                      child: Icon(
+                                        income
+                                            ? Icons.south_west_rounded
+                                            : Icons.north_east_rounded,
+                                        color: Colors.white,
+                                        size: 24,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Column(
+                                      crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          income
+                                              ? 'PENDAPATAN'
+                                              : 'PENGELUARAN',
+                                          style: const TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 1.2,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          (data['category'] ??
+                                              'Tanpa kategori')
+                                              .toString(),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 23),
+                                const Text(
+                                  'Total transaksi',
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${income ? '+' : '-'}${_rupiah(_amount(data))}',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 29,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 22),
+
+                          const Text(
+                            'Informasi Transaksi',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: primary,
+                            ),
+                          ),
+
+                          const SizedBox(height: 11),
+
+                          // INFORMASI
+                          Container(
+                            padding: const EdgeInsets.all(15),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(19),
+                            ),
+                            child: Column(
+                              children: [
+                                _detailInfoTile(
+                                  Icons.swap_horiz_rounded,
+                                  'Jenis transaksi',
+                                  income ? 'Pendapatan' : 'Pengeluaran',
+                                ),
+                                const Divider(
+                                  height: 22,
+                                  color: Color(0xFFEEF2EE),
+                                ),
+                                _detailInfoTile(
+                                  Icons.calendar_month_rounded,
+                                  'Tanggal',
+                                  _formatDate(_dateOf(data)),
+                                ),
+                                const Divider(
+                                  height: 22,
+                                  color: Color(0xFFEEF2EE),
+                                ),
+                                _detailInfoTile(
+                                  Icons.notes_rounded,
+                                  'Keterangan',
+                                  (data['description'] ?? '-').toString()
+                                      .trim()
+                                      .isEmpty
+                                      ? '-'
+                                      : data['description'].toString(),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(height: 22),
+
+                          // BUKTI TRANSAKSI
+                          Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Bukti Transaksi',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                    color: primary,
+                                  ),
+                                ),
+                              ),
+                              if (hasImage)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE4F3E6),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: const Text(
+                                    'Tersedia',
+                                    style: TextStyle(
+                                      color: Color(0xFF27804B),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+
+                          const SizedBox(height: 11),
+
+                          if (hasImage)
+                            InkWell(
+                              onTap: () => _openReceiptImage(imagePath),
+                              borderRadius: BorderRadius.circular(19),
+                              child: Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(19),
+                                ),
+                                child: Column(
+                                  children: [
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(13),
+                                      child: Image.file(
+                                        File(imagePath),
+                                        width: double.infinity,
+                                        height: 230,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (
+                                            context,
+                                            error,
+                                            stackTrace,
+                                            ) {
+                                          return const SizedBox(
+                                            height: 180,
+                                            child: Center(
+                                              child: Text(
+                                                'Foto tidak dapat ditampilkan',
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    const Row(
+                                      mainAxisAlignment:
+                                      MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.zoom_in_rounded,
+                                          color: primary,
+                                          size: 18,
+                                        ),
+                                        SizedBox(width: 6),
+                                        Text(
+                                          'Ketuk foto untuk memperbesar',
+                                          style: TextStyle(
+                                            color: primary,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 5),
+                                  ],
+                                ),
+                              ),
+                            )
+                          else
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 30,
+                                horizontal: 15,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(19),
+                                border: Border.all(
+                                  color: const Color(0xFFE8EEE9),
+                                ),
+                              ),
+                              child: const Column(
+                                children: [
+                                  Icon(
+                                    Icons.receipt_long_outlined,
+                                    size: 43,
+                                    color: Color(0xFF9AA89D),
+                                  ),
+                                  SizedBox(height: 10),
+                                  Text(
+                                    'Belum ada bukti transaksi',
+                                    style: TextStyle(
+                                      color: primary,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'Transaksi ini tidak memiliki foto bukti.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: muted,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          const SizedBox(height: 20),
+
+                          SizedBox(
+                            height: 50,
+                            child: ElevatedButton.icon(
+                              onPressed: () =>
+                                  Navigator.pop(sheetContext),
+                              icon: const Icon(Icons.check_circle_outline),
+                              label: const Text('Selesai'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _detailInfoTile(
+      IconData icon,
+      String title,
+      String value,
+      ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: const Color(0xFFEAF3EA),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Icon(
+            icon,
+            color: primary,
+            size: 18,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: muted,
+                  fontSize: 11,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: const TextStyle(
+                  color: primary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _openReceiptImage(String imagePath) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(12),
+          child: Stack(
+            alignment: Alignment.topRight,
+            children: [
+              Center(
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4,
+                  child: Image.file(
+                    File(imagePath),
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Text(
+                        'Foto tidak dapat dibuka.',
+                        style: TextStyle(color: Colors.white),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(
+                  Icons.close_rounded,
+                  color: Colors.white,
+                  size: 30,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+
+  Widget _transactionTile(
+      QueryDocumentSnapshot<Map<String, dynamic>> doc,
+      ) {
+    final data = doc.data();
+    final income = data['type'] == 'income';
+    final color = income ? incomeColor : expenseColor;
+
+    final imagePath = data['gambar']?.toString();
+    final hasImage = imagePath != null &&
+        imagePath.isNotEmpty &&
+        File(imagePath).existsSync();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(
+          color: const Color(0xFFEDF1ED),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: primary.withValues(alpha: 0.035),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(19),
+        child: InkWell(
+          onTap: () => _showTransactionDetail(data),
+          borderRadius: BorderRadius.circular(19),
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.09),
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Icon(
+                    income
+                        ? Icons.south_west_rounded
+                        : Icons.north_east_rounded,
+                    color: color,
+                    size: 23,
+                  ),
+                ),
+
+                const SizedBox(width: 13),
+
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        (data['category'] ?? 'Tanpa kategori').toString(),
+                        style: const TextStyle(
+                          color: primary,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      Text(
+                        (data['description'] ?? '-').toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: muted,
+                          fontSize: 11,
+                        ),
+                      ),
+
+                      const SizedBox(height: 7),
+
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_today_outlined,
+                            size: 12,
+                            color: muted,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            _formatDate(_dateOf(data)),
+                            style: const TextStyle(
+                              color: muted,
+                              fontSize: 10,
+                            ),
+                          ),
+
+                          if (hasImage) ...[
+                            const SizedBox(width: 10),
+                            const Icon(
+                              Icons.image_outlined,
+                              size: 13,
+                              color: incomeColor,
+                            ),
+                            const SizedBox(width: 3),
+                            const Text(
+                              'Bukti foto',
+                              style: TextStyle(
+                                color: incomeColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${income ? '+' : '-'}${_rupiah(_amount(data))}',
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 13,
+                      color: Color(0xFF9AA89D),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _stateMessage(IconData icon, String title, String subtitle) => Container(margin: const EdgeInsets.symmetric(vertical: 20), padding: const EdgeInsets.all(24), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)), child: Column(children: [Icon(icon, size: 38, color: muted), const SizedBox(height: 10), Text(title, style: const TextStyle(color: primary, fontWeight: FontWeight.w800)), const SizedBox(height: 5), Text(subtitle, textAlign: TextAlign.center, style: const TextStyle(color: muted, fontSize: 12))]));
