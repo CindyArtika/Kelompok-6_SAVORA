@@ -5,6 +5,7 @@ import 'package:tubes_pemmob/owner/profile_owner.dart';
 import 'package:tubes_pemmob/owner/bahan_owner.dart';
 import 'package:tubes_pemmob/owner/persetujuan_owner.dart';
 import 'package:tubes_pemmob/owner/dashboard_owner.dart';
+import 'package:tubes_pemmob/owner/laporan_owner.dart';
 
 class OwnerHome extends StatefulWidget {
   const OwnerHome({super.key});
@@ -253,6 +254,16 @@ class _OwnerHomeState extends State<OwnerHome> {
     // Halaman Persetujuan dikerjakan di branch feat-pengadaan.
     if (_selectedIndex == 1) {
       return const PersetujuanOwner();
+    }
+
+    // Laporan Keuangan (hanya baca). Header tetap ditampilkan seperti Beranda.
+    if (_selectedIndex == 2) {
+      return Column(
+        children: [
+          _buildHeader(),
+          const Expanded(child: LaporanOwner()),
+        ],
+      );
     }
 
     return Column(

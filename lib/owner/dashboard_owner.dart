@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:tubes_pemmob/owner/activity_owner.dart';
+import 'package:tubes_pemmob/services/menu_firestore_service.dart';
 import 'package:tubes_pemmob/services/stock_firestore_service.dart';
 
 // Isi Beranda Owner. Seluruh angka dibaca dari Firestore:
@@ -37,23 +39,6 @@ String _rupiah(num value) {
     if (remaining > 0 && remaining % 3 == 0) out.write('.');
   }
   return '${negative ? '-' : ''}Rp ${out.toString()}';
-}
-
-String _timeAgo(DateTime time) {
-  final now = DateTime.now();
-  final diff = now.difference(time);
-  if (diff.inMinutes < 1) return 'Baru saja';
-  if (diff.inMinutes < 60) return '${diff.inMinutes} mnt lalu';
-  final today = DateTime(now.year, now.month, now.day);
-  final day = DateTime(time.year, time.month, time.day);
-  final dayDiff = today.difference(day).inDays;
-  if (dayDiff == 0) return '${diff.inHours} jam lalu';
-  if (dayDiff == 1) return 'Kemarin';
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
-  ];
-  return '${time.day} ${months[time.month - 1]}';
 }
 
 bool _isPermissionDenied(Object error) =>
@@ -94,28 +79,32 @@ class _StockItem {
 }
 
 class _Txn {
+  final String id;
   final bool isIncome;
   final double amount;
-  final String category;
-  final String? paymentMethod;
+  final String? source;
+  final String? orderId;
   final DateTime date;
 
   const _Txn({
+    required this.id,
     required this.isIncome,
     required this.amount,
-    required this.category,
-    required this.paymentMethod,
+    required this.source,
+    required this.orderId,
     required this.date,
   });
 
-  factory _Txn.fromMap(Map<String, dynamic> map) {
+  factory _Txn.fromMap(Map<String, dynamic> map, String id) {
     final rawDate = map['date'];
-    final pm = map['paymentMethod'];
+    final src = map['source'];
+    final order = map['orderId'];
     return _Txn(
+      id: id,
       isIncome: map['type'] == 'income',
       amount: _d(map['amount']),
-      category: (map['category'] ?? '-').toString(),
-      paymentMethod: pm?.toString().toUpperCase(),
+      source: (src == null || src.toString().isEmpty) ? null : src.toString(),
+      orderId: (order == null || order.toString().isEmpty) ? null : order.toString(),
       date: rawDate is Timestamp ? rawDate.toDate() : DateTime.now(),
     );
   }
@@ -123,42 +112,30 @@ class _Txn {
 
 class _Finance {
   final double todayIncome;
+  final double yesterdayIncome;
   final double todayExpense;
   final double monthIncome;
   final double monthExpense;
+  final int todayOrders;
+  final int yesterdayOrders;
   final List<DateTime> days;
   final List<double> dailyIncome;
   final List<double> dailyExpense;
 
   const _Finance({
     required this.todayIncome,
+    required this.yesterdayIncome,
     required this.todayExpense,
     required this.monthIncome,
     required this.monthExpense,
+    required this.todayOrders,
+    required this.yesterdayOrders,
     required this.days,
     required this.dailyIncome,
     required this.dailyExpense,
   });
 
   double get monthProfit => monthIncome - monthExpense;
-}
-
-class _Activity {
-  final DateTime time;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final Color color;
-  final Color iconColor;
-
-  const _Activity({
-    required this.time,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.color,
-    required this.iconColor,
-  });
 }
 
 // ================= WIDGET =================
@@ -188,10 +165,13 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _stockSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _requestSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _financeSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _menuSub;
 
   List<_StockItem>? _stocks;
   List<QueryDocumentSnapshot<Map<String, dynamic>>>? _requests;
   List<_Txn>? _txns;
+  List<QueryDocumentSnapshot<Map<String, dynamic>>>? _txnDocs;
+  List<QueryDocumentSnapshot<Map<String, dynamic>>>? _menuDocs;
 
   bool _stocksError = false;
   bool _requestsError = false;
@@ -208,6 +188,7 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
     _stockSub?.cancel();
     _requestSub?.cancel();
     _financeSub?.cancel();
+    _menuSub?.cancel();
     super.dispose();
   }
 
@@ -258,7 +239,8 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
       (snap) {
         if (!mounted) return;
         setState(() {
-          _txns = snap.docs.map((d) => _Txn.fromMap(d.data())).toList();
+          _txnDocs = snap.docs;
+          _txns = snap.docs.map((d) => _Txn.fromMap(d.data(), d.id)).toList();
           _financeError = null;
         });
       },
@@ -271,6 +253,17 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
                   'Rules Firestore perlu ditambah.'
               : 'Data keuangan gagal dimuat.';
         });
+      },
+    );
+
+    // Perubahan status menu hanya dipakai untuk log aktivitas.
+    _menuSub = MenuFirestoreService.watchMenus().listen(
+      (snap) {
+        if (!mounted) return;
+        setState(() => _menuDocs = snap.docs);
+      },
+      onError: (Object e) {
+        debugPrint('Dashboard Owner - gagal membaca menu: $e');
       },
     );
   }
@@ -298,18 +291,24 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
 
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
     final days = List.generate(
       7,
-      (i) => today.subtract(Duration(days: 6 - i)),
+      (i) => DateTime(today.year, today.month, today.day - (6 - i)),
     );
     final dailyIncome = List<double>.filled(7, 0);
     final dailyExpense = List<double>.filled(7, 0);
-    double todayIncome = 0, todayExpense = 0, monthIncome = 0, monthExpense = 0;
+    double todayIncome = 0, yesterdayIncome = 0, todayExpense = 0;
+    double monthIncome = 0, monthExpense = 0;
+    final todayOrders = <String>{};
+    final yesterdayOrders = <String>{};
+
+    bool sameDay(DateTime a, DateTime b) =>
+        a.year == b.year && a.month == b.month && a.day == b.day;
 
     for (final t in txns) {
-      final isToday = t.date.year == now.year &&
-          t.date.month == now.month &&
-          t.date.day == now.day;
+      final isToday = sameDay(t.date, today);
+      final isYesterday = sameDay(t.date, yesterday);
       final isThisMonth = t.date.year == now.year && t.date.month == now.month;
 
       if (isThisMonth) {
@@ -319,18 +318,22 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
           monthExpense += t.amount;
         }
       }
-      if (isToday) {
-        if (t.isIncome) {
-          todayIncome += t.amount;
-        } else {
-          todayExpense += t.amount;
+
+      if (t.isIncome) {
+        if (isToday) todayIncome += t.amount;
+        if (isYesterday) yesterdayIncome += t.amount;
+        // Satu pesanan Kasir = satu catatan pendapatan ber-orderId.
+        if (t.source == 'kasir') {
+          final key = t.orderId ?? t.id;
+          if (isToday) todayOrders.add(key);
+          if (isYesterday) yesterdayOrders.add(key);
         }
+      } else if (isToday) {
+        todayExpense += t.amount;
       }
+
       for (int i = 0; i < 7; i++) {
-        final d = days[i];
-        if (t.date.year == d.year &&
-            t.date.month == d.month &&
-            t.date.day == d.day) {
+        if (sameDay(t.date, days[i])) {
           if (t.isIncome) {
             dailyIncome[i] += t.amount;
           } else {
@@ -343,88 +346,24 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
 
     return _Finance(
       todayIncome: todayIncome,
+      yesterdayIncome: yesterdayIncome,
       todayExpense: todayExpense,
       monthIncome: monthIncome,
       monthExpense: monthExpense,
+      todayOrders: todayOrders.length,
+      yesterdayOrders: yesterdayOrders.length,
       days: days,
       dailyIncome: dailyIncome,
       dailyExpense: dailyExpense,
     );
   }
 
-  List<_Activity> _activities() {
-    final items = <_Activity>[];
-
-    for (final doc in (_requests ?? []).take(8)) {
-      final data = doc.data();
-      final status = (data['status'] ?? '').toString();
-      final nama = (data['namaBahan'] ?? 'bahan').toString();
-      final pengaju = (data['requesterName'] ?? 'Kepala Dapur').toString();
-      final raw = data['updatedAt'] ?? data['createdAt'];
-      if (raw is! Timestamp) continue;
-
-      String title;
-      String subtitle = nama;
-      IconData icon = Icons.shopping_cart_outlined;
-      Color color = const Color(0xFFEAEFF8);
-      Color iconColor = const Color(0xFF4776B8);
-
-      if (status == 'Menunggu Konfirmasi Admin') {
-        title = 'Pengajuan bahan baru';
-        subtitle = '$pengaju mengajukan $nama';
-      } else if (status == _statusMenungguOwner) {
-        title = 'Menunggu persetujuan Anda';
-        icon = Icons.fact_check_outlined;
-        color = const Color(0xFFFFF1DE);
-        iconColor = expense;
-      } else if (status == 'Disetujui Owner') {
-        title = 'Pembelian disetujui';
-        icon = Icons.check_circle_outline;
-        color = const Color(0xFFE4F5E9);
-        iconColor = income;
-      } else if (status == 'Barang Diterima') {
-        title = 'Barang diterima';
-        icon = Icons.inventory_2_outlined;
-        color = const Color(0xFFE4F5E9);
-        iconColor = income;
-      } else if (status.startsWith('Ditolak') ||
-          status.startsWith('Dibatalkan')) {
-        title = 'Pengajuan ditolak';
-        icon = Icons.cancel_outlined;
-        color = const Color(0xFFFFE8E5);
-        iconColor = danger;
-      } else {
-        title = status.isEmpty ? 'Pengajuan diperbarui' : status;
-      }
-
-      items.add(_Activity(
-        time: raw.toDate(),
-        icon: icon,
-        title: title,
-        subtitle: subtitle,
-        color: color,
-        iconColor: iconColor,
-      ));
-    }
-
-    for (final t in (_txns ?? []).take(8)) {
-      final parts = <String>[
-        t.category,
-        if (t.paymentMethod != null) t.paymentMethod!,
-        _rupiah(t.amount),
-      ];
-      items.add(_Activity(
-        time: t.date,
-        icon: t.isIncome ? Icons.south_west_rounded : Icons.north_east_rounded,
-        title: t.isIncome ? 'Pendapatan masuk' : 'Pengeluaran dicatat',
-        subtitle: parts.join(' • '),
-        color: t.isIncome ? const Color(0xFFE4F5E9) : const Color(0xFFFFF1DE),
-        iconColor: t.isIncome ? income : expense,
-      ));
-    }
-
-    items.sort((a, b) => b.time.compareTo(a.time));
-    return items.take(4).toList();
+  List<OwnerActivity> _activities() {
+    return mergeOwnerActivities([
+      activitiesFromRequests(_requests ?? const []),
+      activitiesFromTransactions(_txnDocs ?? const []),
+      activitiesFromMenus(_menuDocs ?? const []),
+    ]).take(4).toList();
   }
 
   // ---------- build ----------
@@ -444,25 +383,45 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
               children: [
                 _buildGreeting(),
                 const SizedBox(height: 18),
-                _buildSummary(),
+                _buildSummary(finance),
+                const SizedBox(height: 18),
+                _buildPending(),
                 const SizedBox(height: 18),
                 _buildFinanceCard(finance),
                 const SizedBox(height: 18),
                 _buildFinanceChart(finance),
                 const SizedBox(height: 18),
                 _buildCriticalStock(),
-                const SizedBox(height: 18),
-                _buildPending(),
                 const SizedBox(height: 24),
-                const Text(
-                  'Aktivitas Terbaru',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    color: textColor,
-                  ),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Aktivitas Terbaru',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          color: textColor,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const AktivitasOwnerPage(),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Lihat Semua',
+                        style: TextStyle(color: primary, fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 ..._buildActivities(),
               ],
             ),
@@ -495,7 +454,11 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
     );
   }
 
-  Widget _sectionTitle(String text, {VoidCallback? onSeeAll}) {
+  Widget _sectionTitle(
+    String text, {
+    VoidCallback? onSeeAll,
+    String seeAllLabel = 'Lihat Semua',
+  }) {
     return Row(
       children: [
         Expanded(
@@ -511,9 +474,9 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
         if (onSeeAll != null)
           TextButton(
             onPressed: onSeeAll,
-            child: const Text(
-              'Lihat Semua',
-              style: TextStyle(color: primary, fontSize: 11),
+            child: Text(
+              seeAllLabel,
+              style: const TextStyle(color: primary, fontSize: 11),
             ),
           ),
       ],
@@ -608,12 +571,18 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
     );
   }
 
-  // ---------- ringkasan outlet ----------
+  // ---------- ringkasan hari ini ----------
 
-  Widget _buildSummary() {
+  Widget _buildSummary(_Finance? f) {
     final stocks = _stocks;
     final critical = _criticalStocks.length;
     final pending = _pending.length;
+    final financeFailed = _financeError != null;
+
+    Widget failed() => const Text(
+          'Gagal dimuat',
+          style: TextStyle(color: danger, fontSize: 9.5),
+        );
 
     return _card(
       radius: 24,
@@ -622,10 +591,10 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
         children: [
           const Row(
             children: [
-              Icon(Icons.inventory_2_outlined, color: primary, size: 23),
+              Icon(Icons.dashboard_outlined, color: primary, size: 23),
               SizedBox(width: 9),
               Text(
-                'Ringkasan Outlet',
+                'Ringkasan Hari Ini',
                 style: TextStyle(
                   color: textColor,
                   fontSize: 17,
@@ -634,45 +603,74 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
                 child: _metric(
-                  icon: Icons.inventory_2_outlined,
-                  title: 'Total Bahan Baku',
-                  value: _stocksError
-                      ? '!'
-                      : (stocks == null ? '-' : '${stocks.length}'),
-                  subtitle: _stocksError ? 'Gagal dimuat' : 'Jenis bahan',
+                  icon: Icons.payments_outlined,
+                  title: 'Pendapatan',
+                  value: financeFailed ? '!' : (f == null ? '-' : _rupiah(f.todayIncome)),
+                  footer: financeFailed || f == null
+                      ? (financeFailed ? failed() : _muted('Memuat...'))
+                      : _deltaFooter(
+                          f.todayIncome,
+                          f.yesterdayIncome,
+                          emptyText: 'Belum ada penjualan',
+                        ),
                   color: const Color(0xFFE4F5E9),
                   iconColor: income,
+                  onTap: () => widget.onChangeTab(2),
                 ),
               ),
-              const SizedBox(width: 9),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _metric(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Pesanan',
+                  value: financeFailed ? '!' : (f == null ? '-' : '${f.todayOrders}'),
+                  footer: financeFailed || f == null
+                      ? (financeFailed ? failed() : _muted('Memuat...'))
+                      : _deltaFooter(
+                          f.todayOrders.toDouble(),
+                          f.yesterdayOrders.toDouble(),
+                          emptyText: 'Belum ada pesanan',
+                        ),
+                  color: const Color(0xFFEAEFF8),
+                  iconColor: const Color(0xFF4776B8),
+                  onTap: () => widget.onChangeTab(2),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _metric(
+                  icon: Icons.fact_check_outlined,
+                  title: 'Menunggu Persetujuan',
+                  value: _requestsError ? '!' : (_requests == null ? '-' : '$pending'),
+                  footer: _requestsError
+                      ? failed()
+                      : _muted(pending > 0 ? 'Perlu keputusan Anda' : 'Tidak ada antrean'),
+                  color: const Color(0xFFF0E9FA),
+                  iconColor: const Color(0xFF8052B5),
+                  onTap: () => widget.onChangeTab(1),
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: _metric(
                   icon: Icons.warning_amber_rounded,
                   title: 'Stok Kritis',
-                  value: _stocksError
-                      ? '!'
-                      : (stocks == null ? '-' : '$critical'),
-                  subtitle: _stocksError ? 'Gagal dimuat' : 'Perlu diperhatikan',
+                  value: _stocksError ? '!' : (stocks == null ? '-' : '$critical'),
+                  footer: _stocksError
+                      ? failed()
+                      : _muted(critical > 0 ? 'Perlu dibeli' : 'Semua aman'),
                   color: const Color(0xFFFFF1DE),
                   iconColor: expense,
-                ),
-              ),
-              const SizedBox(width: 9),
-              Expanded(
-                child: _metric(
-                  icon: Icons.assignment_outlined,
-                  title: 'Menunggu Persetujuan',
-                  value: _requestsError
-                      ? '!'
-                      : (_requests == null ? '-' : '$pending'),
-                  subtitle: _requestsError ? 'Gagal dimuat' : 'Belum diputuskan',
-                  color: const Color(0xFFF0E9FA),
-                  iconColor: const Color(0xFF8052B5),
+                  onTap: () => widget.onChangeTab(3),
                 ),
               ),
             ],
@@ -682,59 +680,108 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
     );
   }
 
+  Widget _muted(String text) =>
+      Text(text, style: const TextStyle(color: muted, fontSize: 9.5));
+
+  // Perubahan terhadap kemarin. Semua metrik di sini "semakin besar semakin baik".
+  Widget _deltaFooter(double cur, double prev, {required String emptyText}) {
+    if (cur == 0 && prev == 0) return _muted(emptyText);
+
+    String text;
+    bool up;
+    if (prev == 0) {
+      text = 'Baru';
+      up = true;
+    } else {
+      final pct = (cur - prev) / prev * 100;
+      up = pct >= 0;
+      text = '${pct.abs().toStringAsFixed(pct.abs() < 10 ? 1 : 0).replaceAll('.', ',')}%';
+    }
+    final color = up ? income : danger;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          up ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
+          size: 12,
+          color: color,
+        ),
+        const SizedBox(width: 2),
+        Text(
+          text,
+          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(width: 4),
+        const Text('vs kemarin', style: TextStyle(color: muted, fontSize: 9.5)),
+      ],
+    );
+  }
+
   Widget _metric({
     required IconData icon,
     required String title,
     required String value,
-    required String subtitle,
+    required Widget footer,
     required Color color,
     required Color iconColor,
+    VoidCallback? onTap,
   }) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 145),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: color,
+    return Material(
+      color: color,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
         borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.7),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: iconColor, size: 21),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 116),
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.7),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, color: iconColor, size: 18),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      style: const TextStyle(
+                        color: textColor,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  style: const TextStyle(
+                    color: textColor,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 5),
+              footer,
+            ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            maxLines: 2,
-            style: const TextStyle(
-              color: textColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            value,
-            style: const TextStyle(
-              color: textColor,
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            subtitle,
-            maxLines: 2,
-            style: const TextStyle(color: muted, fontSize: 9),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -780,7 +827,11 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _sectionTitle('Ringkasan Keuangan', onSeeAll: () => widget.onChangeTab(2)),
+          _sectionTitle(
+            'Ringkasan Keuangan',
+            onSeeAll: () => widget.onChangeTab(2),
+            seeAllLabel: 'Lihat Laporan',
+          ),
           if (_financeError != null)
             _hint(_financeError!, error: true)
           else if (f == null)
@@ -789,21 +840,21 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
             const SizedBox(height: 6),
             Row(
               children: [
-                tile('Pendapatan hari ini', _rupiah(f.todayIncome), income),
-                const SizedBox(width: 9),
                 tile('Pengeluaran hari ini', _rupiah(f.todayExpense), expense),
-              ],
-            ),
-            const SizedBox(height: 9),
-            Row(
-              children: [
+                const SizedBox(width: 9),
                 tile(
                   profit >= 0 ? 'Laba bulan ini' : 'Rugi bulan ini',
                   _rupiah(profit),
                   profit >= 0 ? income : danger,
                 ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            Row(
+              children: [
+                tile('Pendapatan bulan ini', _rupiah(f.monthIncome), income),
                 const SizedBox(width: 9),
-                tile('Pendapatan bulan ini', _rupiah(f.monthIncome), textColor),
+                tile('Pengeluaran bulan ini', _rupiah(f.monthExpense), expense),
               ],
             ),
           ],
@@ -1170,7 +1221,7 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
   // ---------- aktivitas ----------
 
   List<Widget> _buildActivities() {
-    if (_requests == null && _txns == null) {
+    if (_requests == null && _txns == null && _menuDocs == null) {
       if (_requestsError && _financeError != null) {
         return [_hint('Aktivitas gagal dimuat.', error: true)];
       }
@@ -1182,66 +1233,10 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
 
     final widgets = <Widget>[];
     for (int i = 0; i < items.length; i++) {
-      final a = items[i];
-      widgets.add(_activityCard(a));
+      widgets.add(OwnerActivityCard(activity: items[i]));
       if (i != items.length - 1) widgets.add(const SizedBox(height: 10));
     }
     return widgets;
-  }
-
-  Widget _activityCard(_Activity a) {
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: a.color,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(a.icon, color: a.iconColor, size: 26),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  a.title,
-                  style: const TextStyle(
-                    color: textColor,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  a.subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(_timeAgo(a.time), style: const TextStyle(color: muted, fontSize: 10)),
-        ],
-      ),
-    );
   }
 }
 
