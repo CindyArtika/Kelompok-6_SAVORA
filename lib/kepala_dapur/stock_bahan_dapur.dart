@@ -74,104 +74,194 @@ class _AjukanBahanDialogState
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(22),
+   return SafeArea(
+  top: false,
+  child: Padding(
+    padding: EdgeInsets.only(
+      bottom: MediaQuery.of(context).viewInsets.bottom,
+    ),
+    child: Material(
+      color: Colors.white,
+      borderRadius: const BorderRadius.vertical(
+        top: Radius.circular(28),
       ),
-      title: Text(
-        widget.isEditing ? 'Edit Pengajuan' : 'Ajukan Kebutuhan Stok',
-        style: TextStyle(
-          color: primary,
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              widget.namaBahan,
-              style: const TextStyle(
-                color: primary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              'Stok saat ini: ${widget.stokSaatIni}',
-              style: const TextStyle(
-                color: muted,
-                fontSize: 12,
-              ),
-            ),
-            const SizedBox(height: 17),
-            TextField(
-              controller: quantityController,
-              keyboardType:
-                  const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: InputDecoration(
-                labelText: 'Jumlah yang dibutuhkan',
-                suffixText: widget.satuan,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: primary,
+      clipBehavior: Clip.antiAlias,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+        child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD9E2DC),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 13),
-            TextField(
-              controller: noteController,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: 'Catatan (opsional)',
-                hintText:
-                    'Contoh: Dibutuhkan untuk operasional...',
-                alignLabelWithHint: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 22),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEAF3EC),
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                      child: const Icon(
+                        Icons.inventory_2_outlined,
+                        color: primary,
+                        size: 23,
+                      ),
+                    ),
+                    const SizedBox(width: 13),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.isEditing ? 'Edit Pengajuan' : 'Ajukan Kebutuhan Stok',
+                            style: const TextStyle(
+                              color: primary,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Lengkapi kebutuhan bahan dapur kamu.',
+                            style: TextStyle(color: muted, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded, color: muted),
+                    ),
+                  ],
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: primary,
+                const SizedBox(height: 20),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(15),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF3F7F3),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFE4ECE5)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.namaBahan,
+                        style: const TextStyle(
+                          color: primary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          const Icon(Icons.warehouse_outlined, size: 15, color: muted),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Stok saat ini: ${widget.stokSaatIni}',
+                            style: const TextStyle(color: muted, fontSize: 12),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
-              ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Jumlah kebutuhan',
+                  style: TextStyle(color: primary, fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: quantityController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(
+                    hintText: 'Masukkan jumlah yang dibutuhkan',
+                    suffixText: widget.satuan,
+                    filled: true,
+                    fillColor: const Color(0xFFFAFCFA),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDCE5DE))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDCE5DE))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: primary, width: 1.5)),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const Text(
+                  'Catatan (opsional)',
+                  style: TextStyle(color: primary, fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: noteController,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: 'Tambahkan alasan atau keterangan (opsional)',
+                    alignLabelWithHint: true,
+                    filled: true,
+                    fillColor: const Color(0xFFFAFCFA),
+                    contentPadding: const EdgeInsets.all(15),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDCE5DE))),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFDCE5DE))),
+                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: primary, width: 1.5)),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(context).pop(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: muted,
+                          side: const BorderSide(color: Color(0xFFDCE5DE)),
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: const Text('Batal', style: TextStyle(fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 2,
+                      child: ElevatedButton.icon(
+                        onPressed: _submit,
+                        icon: const Icon(Icons.send_rounded, size: 17),
+                        label: Text(widget.isEditing ? 'Simpan Perubahan' : 'Kirim Pengajuan'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: primary,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text(
-            'Batal',
-            style: TextStyle(color: muted),
-          ),
-        ),
-        ElevatedButton(
-          onPressed: _submit,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: primary,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          child: Text(widget.isEditing ? 'Simpan Perubahan' : 'Kirim Pengajuan'),
-        ),
-      ],
-    );
+    )
+   );
   }
 }
 
@@ -1269,9 +1359,11 @@ Widget _stockImage(
     final satuan =
         stockParts.length > 1 ? stockParts.last : 'Unit';
 
-    final result = await showDialog<Map<String, String>>(
+    final result = await showModalBottomSheet<Map<String, String>>(
       context: context,
       useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (_) => _AjukanBahanDialog(
         namaBahan: item['name'].toString(),
         stokSaatIni: item['stock'].toString(),
@@ -1320,8 +1412,10 @@ Widget _stockImage(
       return;
     }
 
-    final result = await showDialog<Map<String, String>>(
+    final result = await showModalBottomSheet<Map<String, String>>(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (_) => _AjukanBahanDialog(
         namaBahan: (request['namaBahan'] ?? '').toString(),
         stokSaatIni:
@@ -1688,7 +1782,7 @@ Widget _buildEmptyState() {
           const Text(
             'Coba gunakan kata kunci atau filter lainnya.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: muted, fontSize: 12),
+            style: TextStyle(color: Color.fromARGB(255, 139, 209, 157), fontSize: 12),
           ),
         ],
       ),

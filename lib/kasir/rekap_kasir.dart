@@ -283,10 +283,18 @@ class _RekapKasirPageState extends State<RekapKasirPage> {
                 }
 
                 final cashierName = cashierSnapshot.data!;
+                final currentUser = FirebaseAuth.instance.currentUser;
+                if (currentUser == null) {
+                  return _buildMessage(
+                    icon: Icons.person_off_outlined,
+                    title: 'Sesi login tidak ditemukan',
+                    description: 'Silakan login kembali menggunakan akun kasir.',
+                  );
+                }
                 return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                   stream: FirebaseFirestore.instance
                       .collection('orders')
-                      .where('cashierName', isEqualTo: cashierName)
+                      .where('cashierUid', isEqualTo: currentUser.uid)
                       .snapshots(),
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
@@ -314,13 +322,6 @@ class _RekapKasirPageState extends State<RekapKasirPage> {
 
                     final paidOrders = allOrders.where((doc) {
                       final data = doc.data();
-                      final orderCashierName =
-                          (data['cashierName'] ?? '').toString().trim();
-                      if (orderCashierName.toLowerCase() !=
-                          cashierName.trim().toLowerCase()) {
-                        return false;
-                      }
-
                       if (!_isPaidStatus((data['status'] ?? '').toString())) {
                         return false;
                       }
@@ -373,9 +374,11 @@ class _RekapKasirPageState extends State<RekapKasirPage> {
                       color: primary,
                       backgroundColor: cardColor,
                       onRefresh: () async {
+                        final user = FirebaseAuth.instance.currentUser;
+                        if (user == null) return;
                         await FirebaseFirestore.instance
                             .collection('orders')
-                            .where('cashierName', isEqualTo: cashierName)
+                            .where('cashierUid', isEqualTo: user.uid)
                             .get(const GetOptions(source: Source.server));
                       },
                       child: ListView(

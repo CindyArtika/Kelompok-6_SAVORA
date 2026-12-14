@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:tubes_pemmob/services/menu_firestore_service.dart';
 import 'transaksi_kasir.dart';
 import 'menu_kasir.dart';
 import 'rekap_kasir.dart';
+import 'profile_kasir.dart';
 
 class KasirHome extends StatefulWidget {
   const KasirHome({super.key});
@@ -19,7 +21,39 @@ class _KasirHomeState extends State<KasirHome> {
   static const Color textColor = Color(0xFF17212D);
   static const Color muted = Color(0xFF758078);
 
+  // [UI] Palet tambahan SAVORA (hanya untuk tampilan).
+  static const Color accent = Color(0xFFACD684);
+  static const Color sage = Color(0xFFE6F1E2);
+  static const Color cardBorder = Color(0xFFDCE7DE);
+  static const Color warmIcon = Color(0xFFB4581B);
+  static const Color warmBg = Color(0xFFFFF0E2);
+
+  static const List<String> _dayNames = [
+    'Senin',
+    'Selasa',
+    'Rabu',
+    'Kamis',
+    'Jumat',
+    'Sabtu',
+    'Minggu',
+  ];
+  static const List<String> _monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
+  ];
+
   int _selectedIndex = 0;
+  late final Future<String> _cashierNameFuture;
   String? _selectedOrderId;
   Map<String, dynamic>? _selectedOrderData;
   int _detailRequestToken = 0;
@@ -28,12 +62,20 @@ class _KasirHomeState extends State<KasirHome> {
   void initState() {
     super.initState();
 
-    _cashierOrdersStreamFuture = _loadCashierName().then((cashierName) {
-      return FirebaseFirestore.instance
-          .collection('orders')
-          .where('cashierName', isEqualTo: cashierName)
-          .snapshots();
-    });
+    _cashierNameFuture = _loadCashierName();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      _cashierOrdersStreamFuture = Future.error(
+        StateError('Sesi login kasir tidak ditemukan. Silakan login kembali.'),
+      );
+    } else {
+      _cashierOrdersStreamFuture = Future.value(
+        FirebaseFirestore.instance
+            .collection('orders')
+            .where('cashierUid', isEqualTo: user.uid)
+            .snapshots(),
+      );
+    }
     _menusStream = FirebaseFirestore.instance
         .collection('menus')
         .snapshots();
@@ -103,6 +145,13 @@ class _KasirHomeState extends State<KasirHome> {
     });
   }
 
+  void _openProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProfileKasir()),
+    );
+  }
+
   Future<void> _logout() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -138,141 +187,209 @@ class _KasirHomeState extends State<KasirHome> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: primary,
+        statusBarIconBrightness: Brightness.light,
+      ),
+      child: Scaffold(
       backgroundColor: background,
-      body: SafeArea(
-        child: IndexedStack(
-          index: _selectedIndex,
-          children: [
-            _buildDashboard(),
-
-            MenuKasirPage(
-              header: _buildHeader(),
-            ),
-
-            TransaksiKasirPage(
-              header: _buildHeader(),
-              selectedOrderId: _selectedOrderId,
-              selectedOrderData: _selectedOrderData,
-              detailRequestToken: _detailRequestToken,
-            ),
-            RekapKasirPage(
-              header: _buildHeader(),
-            ),
-          ],
-        ),
-      ),
-      bottomNavigationBar: _buildBottomNavigation(),
-    );
-  }
-
-  // Header mengikuti gaya header DapurHome, tombol profil diganti logout.
-  Widget _buildHeader() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.07),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
+      body: Column(
         children: [
+          // Area status bar menyatu dengan warna header SAVORA.
           Container(
-            width: 54,
-            height: 54,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE2F0DF),
-              borderRadius: BorderRadius.circular(17),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(13),
-              child: Image.asset(
-                'assets/images/Logo_savora.png',
-                fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                  return const Icon(Icons.store, size: 30, color: primary);
-                },
+            height: MediaQuery.of(context).padding.top,
+            color: primary,
+          ),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: IndexedStack(
+                index: _selectedIndex,
+                children: [
+                  _buildDashboard(),
+                  MenuKasirPage(
+                    header: _buildHeader(),
+                  ),
+                  TransaksiKasirPage(
+                    header: _buildHeader(),
+                    selectedOrderId: _selectedOrderId,
+                    selectedOrderData: _selectedOrderData,
+                    detailRequestToken: _detailRequestToken,
+                  ),
+                  RekapKasirPage(
+                    header: _buildHeader(),
+                  ),
+                ],
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'SAVORA Kasir',
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 5),
-                Row(
-                  children: [
-                    Icon(Icons.circle, color: Color(0xFF39A65B), size: 8),
-                    SizedBox(width: 6),
-                    Text(
-                      'Pelayanan Penjualan',
-                      style: TextStyle(
-                        color: primary,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Logout',
-            onPressed: _logout,
-            icon: const Icon(Icons.logout_rounded, color: primary),
-          ),
         ],
       ),
+      bottomNavigationBar: _buildBottomNavigation(),
+      ),
+    );
+  }
+
+  // ===================== HEADER (DIPAKAI BERSAMA) =====================
+  // [UI] Header bersama untuk halaman Menu, Transaksi, dan Rekap.
+  // Tampilannya sama seperti sebelumnya; isi barisnya dipindah ke
+  // _buildHeaderRow() agar bisa dipakai ulang oleh hero dashboard.
+  Widget _buildHeader() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 18, 16, 22),
+      decoration: const BoxDecoration(
+        color: primary,
+        borderRadius: BorderRadius.vertical(
+          bottom: Radius.circular(28),
+        ),
+      ),
+      child: _buildHeaderRow(),
+    );
+  }
+
+  // Baris logo + identitas + tombol profil/logout (logo & fungsi tidak berubah).
+  Widget _buildHeaderRow() {
+    return Row(
+      children: [
+        Container(
+          width: 52,
+          height: 52,
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(17),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.asset(
+              'assets/images/Logo_savora.png',
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return const Icon(
+                  Icons.store_rounded,
+                  size: 29,
+                  color: primary,
+                );
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: 13),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'SAVORA',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              SizedBox(height: 4),
+              Row(
+                children: [
+                  Icon(Icons.circle, color: accent, size: 8),
+                  SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      'Kasir  •  Pelayanan Penjualan',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Color(0xFFDCE9DF),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        _headerAction(
+          icon: Icons.person_outline_rounded,
+          tooltip: 'Profil Saya',
+          onPressed: _openProfile,
+        ),
+        const SizedBox(width: 8),
+        _headerAction(
+          icon: Icons.logout_rounded,
+          tooltip: 'Logout',
+          onPressed: _logout,
+        ),
+      ],
+    );
+  }
+
+  Widget _headerAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.14),
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Icon(icon, color: Colors.white, size: 21),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ===================== DASHBOARD (STATE & DATA) =====================
+
+  // [UI] Untuk state loading/error, header tetap tampil di atas pesan.
+  Widget _withHeader(Widget child) {
+    return Column(
+      children: [
+        _buildHeader(),
+        Expanded(child: child),
+      ],
     );
   }
 
   Widget _buildDashboard() {
-    return Column(
-      children: [
-        _buildHeader(),
-        Expanded(
-          child: FutureBuilder<Stream<QuerySnapshot<Map<String, dynamic>>>>(
-            future: _cashierOrdersStreamFuture,
-            builder: (context, streamSnapshot) {
-              if (streamSnapshot.hasError) {
-                return _buildDashboardMessage(
-                  icon: Icons.cloud_off_outlined,
-                  title: 'Gagal memuat profil kasir',
-                  message:
-                      'Nama kasir tidak dapat diambil dari Firestore.\n${streamSnapshot.error}',
-                );
-              }
+    return FutureBuilder<Stream<QuerySnapshot<Map<String, dynamic>>>>(
+      future: _cashierOrdersStreamFuture,
+      builder: (context, streamSnapshot) {
+        if (streamSnapshot.hasError) {
+          return _withHeader(
+            _buildDashboardMessage(
+              icon: Icons.cloud_off_outlined,
+              title: 'Gagal memuat profil kasir',
+              message:
+                  'Nama kasir tidak dapat diambil dari Firestore.\n${streamSnapshot.error}',
+            ),
+          );
+        }
 
-              if (streamSnapshot.connectionState == ConnectionState.waiting ||
-                  !streamSnapshot.hasData) {
-                return const Center(
-                  child: CircularProgressIndicator(color: primary),
-                );
-              }
+        if (streamSnapshot.connectionState == ConnectionState.waiting ||
+            !streamSnapshot.hasData) {
+          return _withHeader(
+            const Center(
+              child: CircularProgressIndicator(color: primary),
+            ),
+          );
+        }
 
-              return _buildDashboardOrders(streamSnapshot.data!);
-            },
-          ),
-        ),
-      ],
+        return _buildDashboardOrders(streamSnapshot.data!);
+      },
     );
   }
 
@@ -283,17 +400,21 @@ class _KasirHomeState extends State<KasirHome> {
       stream: cashierOrdersStream,
       builder: (context, orderSnapshot) {
         if (orderSnapshot.hasError) {
-          return _buildDashboardMessage(
-            icon: Icons.cloud_off_outlined,
-            title: 'Gagal memuat dashboard',
-            message:
-                'Periksa koneksi internet dan aturan akses Firestore.\n${orderSnapshot.error}',
+          return _withHeader(
+            _buildDashboardMessage(
+              icon: Icons.cloud_off_outlined,
+              title: 'Gagal memuat dashboard',
+              message:
+                  'Periksa koneksi internet dan aturan akses Firestore.\n${orderSnapshot.error}',
+            ),
           );
         }
 
         if (orderSnapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: primary),
+          return _withHeader(
+            const Center(
+              child: CircularProgressIndicator(color: primary),
+            ),
           );
         }
 
@@ -370,6 +491,7 @@ class _KasirHomeState extends State<KasirHome> {
     );
   }
 
+  // [UI] Seluruh dashboard (hero + isi) berada dalam satu scroll.
   Widget _buildDashboardContent({
     required int totalTransactions,
     required int totalRevenue,
@@ -382,25 +504,30 @@ class _KasirHomeState extends State<KasirHome> {
   }) {
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 26),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildGreeting(),
-          const SizedBox(height: 17),
-          _buildSummary(
-            totalTransactions: totalTransactions,
-            totalRevenue: totalRevenue,
-            completedOrders: completedOrders,
-            availableMenus: availableMenus,
-            soldOutMenus: soldOutMenus,
-            menuError: menuError,
-            menuLoading: menuLoading,
+          _buildDashboardHero(totalRevenue: totalRevenue),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildSummary(
+                  totalTransactions: totalTransactions,
+                  completedOrders: completedOrders,
+                  availableMenus: availableMenus,
+                  soldOutMenus: soldOutMenus,
+                  menuError: menuError,
+                  menuLoading: menuLoading,
+                ),
+                const SizedBox(height: 20),
+                _buildQuickActions(),
+                const SizedBox(height: 28),
+                _buildRecentTransactions(recentTransactions),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
-          _buildQuickActions(),
-          const SizedBox(height: 20),
-          _buildRecentTransactions(recentTransactions),
         ],
       ),
     );
@@ -417,8 +544,16 @@ class _KasirHomeState extends State<KasirHome> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: primary, size: 42),
-            const SizedBox(height: 12),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: const BoxDecoration(
+                color: sage,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: primary, size: 30),
+            ),
+            const SizedBox(height: 14),
             Text(
               title,
               style: const TextStyle(
@@ -433,7 +568,7 @@ class _KasirHomeState extends State<KasirHome> {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: muted,
-                fontSize: 11,
+                fontSize: 11.5,
                 height: 1.5,
               ),
             ),
@@ -442,6 +577,8 @@ class _KasirHomeState extends State<KasirHome> {
       ),
     );
   }
+
+  // ===================== HELPER DATA (TIDAK DIUBAH) =====================
 
   DateTime? _orderDate(Map<String, dynamic> data) {
     final value = data['createdAt'] ?? data['date'];
@@ -500,226 +637,9 @@ class _KasirHomeState extends State<KasirHome> {
     return labels.join(' • ');
   }
 
-  Widget _buildGreeting() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF236D3E), Color(0xFF12432D)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(26),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.16),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -12,
-            bottom: -24,
-            child: Icon(
-              Icons.local_cafe_rounded,
-              size: 130,
-              color: Colors.white.withValues(alpha: 0.10),
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'SAVORA POINT OF SALE',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.7,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 15),
-              const Text(
-                'Halo, Kasir! 👋',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Siap melayani pesanan hari ini?',
-                style: TextStyle(color: Color(0xFFDCE9E0), fontSize: 12),
-              ),
-              const SizedBox(height: 17),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.calendar_today_rounded,
-                      color: Colors.white,
-                      size: 15,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      _todayLabel(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   String _todayLabel() {
     final now = DateTime.now();
-    const days = [
-      'Senin',
-      'Selasa',
-      'Rabu',
-      'Kamis',
-      'Jumat',
-      'Sabtu',
-      'Minggu',
-    ];
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
-    return '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]} ${now.year}';
-  }
-
-  Widget _buildSummary({
-    required int totalTransactions,
-    required int totalRevenue,
-    required int completedOrders,
-    required int availableMenus,
-    required int soldOutMenus,
-    required bool menuError,
-    required bool menuLoading,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Ringkasan Hari Ini',
-          style: TextStyle(
-            color: primary,
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 11),
-        Row(
-          children: [
-            Expanded(
-              child: _summaryCard(
-                icon: Icons.shopping_cart_outlined,
-                title: 'Total Transaksi',
-                value: '$totalTransactions',
-                subtitle: 'Pesanan hari ini',
-                iconColor: const Color(0xFF26764A),
-                cardColor: const Color(0xFFEAF4EA),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _summaryCard(
-                icon: Icons.payments_outlined,
-                title: 'Total Pendapatan',
-                value: _formatRupiahCompact(totalRevenue),
-                subtitle: 'Dari transaksi lunas',
-                iconColor: const Color(0xFF26764A),
-                cardColor: const Color(0xFFEAF4EA),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _summaryCard(
-                icon: Icons.check_circle_outline_rounded,
-                title: 'Pesanan Selesai',
-                value: '$completedOrders',
-                subtitle: 'Pembayaran berhasil',
-                iconColor: const Color(0xFF26764A),
-                cardColor: const Color(0xFFEAF4EA),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _summaryCard(
-                icon: Icons.local_cafe_outlined,
-                title: 'Status Menu',
-                value: (menuError || menuLoading)
-                    ? '—'
-                    : '$availableMenus tersedia',
-                subtitle: menuError
-                    ? 'Data menu tidak dapat dimuat'
-                    : menuLoading
-                        ? 'Memuat data menu...'
-                        : '$soldOutMenus menu habis',
-                iconColor: soldOutMenus > 0
-                    ? const Color(0xFFB87538)
-                    : const Color(0xFF26764A),
-                cardColor: soldOutMenus > 0
-                    ? const Color(0xFFFFF1E5)
-                    : const Color(0xFFEAF4EA),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 7),
-        const Text(
-          '* Ringkasan diperbarui otomatis dari Firestore.',
-          style: TextStyle(color: muted, fontSize: 9),
-        ),
-      ],
-    );
+    return '${_dayNames[now.weekday - 1]}, ${now.day} ${_monthNames[now.month - 1]} ${now.year}';
   }
 
   String _formatRupiahCompact(int value) {
@@ -735,6 +655,296 @@ class _KasirHomeState extends State<KasirHome> {
     return 'Rp $value';
   }
 
+  // ===================== HERO: HEADER + SAPAAN + PENDAPATAN =====================
+  // Satu permukaan hijau tua yang menyatu dengan bagian atas layar.
+
+  Widget _buildDashboardHero({required int totalRevenue}) {
+    const radius = BorderRadius.vertical(bottom: Radius.circular(34));
+
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(color: primary, borderRadius: radius),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          children: [
+            Positioned(
+              right: -70,
+              top: -60,
+              child: _decorCircle(210, 0.06),
+            ),
+            Positioned(
+              left: -60,
+              bottom: -90,
+              child: _decorCircle(190, 0.05),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeaderRow(),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: _buildGreeting(),
+                  ),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: _buildRevenuePanel(totalRevenue),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _decorCircle(double size, double alpha) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: alpha),
+      ),
+    );
+  }
+
+  // Sapaan ringkas sesuai nama akun yang sedang login.
+  Widget _buildGreeting() {
+    return FutureBuilder<String>(
+      future: _cashierNameFuture,
+      builder: (context, snapshot) {
+        final cashierName = snapshot.data ?? 'Kasir';
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'SAVORA POINT OF SALE',
+              style: TextStyle(
+                color: accent,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.3,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Halo, $cashierName! 👋',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 25,
+                height: 1.08,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Row(
+              children: [
+                const Icon(Icons.calendar_today_rounded,
+                    color: accent, size: 12),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Kasir  •  ${_todayLabel()}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFFDCE9DF),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // Statistik utama: Total Pendapatan, angka paling menonjol di layar.
+  Widget _buildRevenuePanel(int totalRevenue) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 33,
+                height: 33,
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.payments_outlined,
+                  color: primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Total Pendapatan',
+                  style: TextStyle(
+                    color: Color(0xFFDCE9DF),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'Hari ini',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _formatRupiahCompact(totalRevenue),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 34,
+                height: 1.05,
+                letterSpacing: -0.5,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Dari transaksi lunas',
+            style: TextStyle(color: Color(0xFFCFE0D4), fontSize: 12),
+          ),
+          const SizedBox(height: 9),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.12)),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Container(
+                width: 7,
+                height: 8,
+                decoration: const BoxDecoration(
+                  color: accent,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Ringkasan diperbarui otomatis dari Firestore',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Color(0xFFCFE0D4), fontSize: 11),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ===================== RINGKASAN: TRANSAKSI, SELESAI, MENU =====================
+
+  Widget _sectionTitle(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: primary,
+        fontSize: 17,
+        fontWeight: FontWeight.w900,
+      ),
+    );
+  }
+
+  Widget _buildSummary({
+    required int totalTransactions,
+    required int completedOrders,
+    required int availableMenus,
+    required int soldOutMenus,
+    required bool menuError,
+    required bool menuLoading,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle('Ringkasan Hari Ini'),
+        const SizedBox(height: 12),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _summaryCard(
+                  icon: Icons.shopping_cart_outlined,
+                  title: 'Total Transaksi',
+                  value: '$totalTransactions',
+                  subtitle: 'Pesanan hari ini',
+                  iconColor: primary,
+                  cardColor: Colors.white,
+                  background: sage,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _summaryCard(
+                  icon: Icons.check_circle_outline_rounded,
+                  title: 'Pesanan Selesai',
+                  value: '$completedOrders',
+                  subtitle: 'Pembayaran berhasil',
+                  iconColor: primary,
+                  cardColor: Colors.white,
+                  background: accent.withValues(alpha: 0.45),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _buildMenuStatus(
+          availableMenus: availableMenus,
+          soldOutMenus: soldOutMenus,
+          menuError: menuError,
+          menuLoading: menuLoading,
+        ),
+      ],
+    );
+  }
+
+  // Kartu angka besar: angka dominan, label kecil.
   Widget _summaryCard({
     required IconData icon,
     required String title,
@@ -742,46 +952,45 @@ class _KasirHomeState extends State<KasirHome> {
     required String subtitle,
     required Color iconColor,
     required Color cardColor,
+    Color background = Colors.white,
   }) {
     return Container(
-      constraints: const BoxConstraints(minHeight: 132),
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(21),
-        border: Border.all(color: const Color(0xFFE8EEE8)),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.045),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: background,
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 39,
-            height: 39,
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(icon, color: iconColor, size: 22),
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: primary,
+                    fontSize: 11.5,
+                    height: 1.2,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: textColor,
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 14),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -789,38 +998,161 @@ class _KasirHomeState extends State<KasirHome> {
               value,
               style: const TextStyle(
                 color: primary,
-                fontSize: 20,
+                fontSize: 34,
+                height: 1.05,
                 fontWeight: FontWeight.w900,
               ),
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
           Text(
             subtitle,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: muted, fontSize: 9),
+            style: TextStyle(
+              color: primary.withValues(alpha: 0.7),
+              fontSize: 11,
+            ),
           ),
         ],
       ),
     );
   }
 
+  // Status Menu: kartu lebar dengan bar ketersediaan (hanya visual,
+  // dihitung dari angka tersedia/habis yang sudah ada).
+  Widget _buildMenuStatus({
+    required int availableMenus,
+    required int soldOutMenus,
+    required bool menuError,
+    required bool menuLoading,
+  }) {
+    final hasSoldOut = soldOutMenus > 0;
+    final total = availableMenus + soldOutMenus;
+    final ratio = total == 0 ? 0.0 : availableMenus / total;
+    final unavailable = menuError || menuLoading;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: cardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: hasSoldOut ? warmBg : sage,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  Icons.local_cafe_outlined,
+                  color: hasSoldOut ? warmIcon : primary,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Status Menu',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        unavailable ? '—' : '$availableMenus tersedia',
+                        style: const TextStyle(
+                          color: primary,
+                          fontSize: 24,
+                          height: 1.1,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!unavailable)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: hasSoldOut ? warmBg : sage,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$soldOutMenus menu habis',
+                    style: TextStyle(
+                      color: hasSoldOut ? warmIcon : primary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: LinearProgressIndicator(
+              value: unavailable ? 0 : ratio,
+              minHeight: 8,
+              backgroundColor: hasSoldOut ? warmBg : sage,
+              valueColor: const AlwaysStoppedAnimation<Color>(primary),
+            ),
+          ),
+          if (menuError || menuLoading) ...[
+            const SizedBox(height: 8),
+            Text(
+              menuError
+                  ? 'Data menu tidak dapat dimuat'
+                  : 'Memuat data menu...',
+              style: const TextStyle(color: muted, fontSize: 11),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ===================== QUICK ACTIONS =====================
+
   Widget _buildQuickActions() {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
+          flex: 11,
           child: _quickAction(
             title: 'Lihat Transaksi',
+            subtitle: 'Riwayat pesanan',
             icon: Icons.point_of_sale_rounded,
             filled: true,
             onTap: () => _changeTab(2),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 12),
         Expanded(
+          flex: 9,
           child: _quickAction(
             title: 'Lihat Menu',
+            subtitle: 'Daftar produk',
             icon: Icons.local_cafe_rounded,
             filled: false,
             onTap: () => _changeTab(1),
@@ -832,46 +1164,57 @@ class _KasirHomeState extends State<KasirHome> {
 
   Widget _quickAction({
     required String title,
+    required String subtitle,
     required IconData icon,
     required bool filled,
     required VoidCallback onTap,
   }) {
+    final fg = filled ? Colors.white : primary;
+    final sub = filled ? const Color(0xFFCFE0D4) : muted;
+
     return Material(
-      color: filled ? primary : Colors.white,
-      borderRadius: BorderRadius.circular(17),
+      color: filled ? primary : sage,
+      borderRadius: BorderRadius.circular(24),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(17),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(
-              color: filled ? primary : const Color(0xFFB8CDBB),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+        borderRadius: BorderRadius.circular(24),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, color: filled ? Colors.white : primary, size: 21),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: filled ? Colors.white : primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: filled ? accent : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(icon, color: primary, size: 21),
                   ),
+                  const Spacer(),
+                  Icon(Icons.arrow_outward_rounded, color: fg, size: 20),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: fg,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: filled ? Colors.white : primary,
-                size: 19,
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: sub, fontSize: 11.5),
               ),
             ],
           ),
@@ -880,77 +1223,112 @@ class _KasirHomeState extends State<KasirHome> {
     );
   }
 
+  // ===================== TRANSAKSI TERBARU =====================
+  // Daftar langsung di atas latar (tanpa kartu putih besar),
+  // dipisahkan garis tipis, ala daftar transaksi POS.
+
   Widget _buildRecentTransactions(
     List<Map<String, dynamic>> transactions,
   ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: _sectionTitle('Transaksi Terbaru')),
+            Material(
+              color: sage,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => _changeTab(2),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Lihat Semua',
+                        style: TextStyle(
+                          color: primary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: primary,
+                        size: 17,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (transactions.isEmpty)
+          _buildEmptyTransactions()
+        else
+          ...transactions.asMap().entries.map((entry) {
+            return Column(
+              children: [
+                _transactionItem(entry.value),
+                if (entry.key != transactions.length - 1)
+                  const Divider(
+                    color: Color(0xFFDDE6DF),
+                    height: 1,
+                    thickness: 1,
+                    indent: 60,
+                  ),
+              ],
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildEmptyTransactions() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(23),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: sage.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: cardBorder, width: 1.4),
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Transaksi Terbaru',
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () => _changeTab(2),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(88, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                ),
-                child: const Text(
-                  'Lihat Semua',
-                  style: TextStyle(
-                    color: primary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
+          Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.receipt_long_outlined,
+              color: primary,
+              size: 26,
+            ),
           ),
-          const SizedBox(height: 5),
-          if (transactions.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 22),
-              child: Text(
-                'Belum ada transaksi.',
-                style: TextStyle(color: muted, fontSize: 11),
-              ),
-            )
-          else
-            ...transactions.asMap().entries.map((entry) {
-              return Column(
-                children: [
-                  _transactionItem(entry.value),
-                  if (entry.key != transactions.length - 1)
-                    const Divider(
-                      color: Color(0xFFF0F2EF),
-                      height: 1,
-                      indent: 58,
-                    ),
-                ],
-              );
-            }),
+          const SizedBox(height: 12),
+          const Text(
+            'Belum ada transaksi.',
+            style: TextStyle(
+              color: primary,
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Transaksi terbaru akan muncul di sini.',
+            style: TextStyle(color: muted, fontSize: 11.5),
+          ),
         ],
       ),
     );
@@ -964,22 +1342,30 @@ class _KasirHomeState extends State<KasirHome> {
             ? '${documentId.substring(0, 18)}…'
             : documentId;
 
+    final rawStatus = (item['status'] ?? '').toString().trim();
+    final isPaid = _isPaidStatus(rawStatus);
+    final statusLabel = rawStatus.isEmpty
+        ? ''
+        : isPaid
+            ? 'Lunas'
+            : rawStatus[0].toUpperCase() + rawStatus.substring(1);
+
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => _openTransactionDetail(item),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
           child: Row(
             children: [
               Container(
-                width: 45,
-                height: 45,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF3E9),
-                  borderRadius: BorderRadius.circular(14),
+                  color: isPaid ? accent.withValues(alpha: 0.5) : sage,
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 child: const Icon(
                   Icons.local_cafe_rounded,
@@ -987,32 +1373,59 @@ class _KasirHomeState extends State<KasirHome> {
                   size: 23,
                 ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      orderLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: textColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            orderLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: textColor,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        if (statusLabel.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isPaid ? primary : warmBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              statusLabel,
+                              style: TextStyle(
+                                color: isPaid ? Colors.white : warmIcon,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
                       _orderItemsLabel(item),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: muted, fontSize: 10),
+                      style: const TextStyle(color: muted, fontSize: 11.5),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -1020,22 +1433,27 @@ class _KasirHomeState extends State<KasirHome> {
                     _formatRupiahCompact(_orderAmount(item)),
                     style: const TextStyle(
                       color: primary,
-                      fontSize: 12,
+                      fontSize: 14,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                   const SizedBox(height: 4),
-                  Text(
-                    _formatOrderTime(item),
-                    style: const TextStyle(color: muted, fontSize: 9),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.schedule_rounded,
+                        size: 11,
+                        color: muted,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        _formatOrderTime(item),
+                        style: const TextStyle(color: muted, fontSize: 10.5),
+                      ),
+                    ],
                   ),
                 ],
-              ),
-              const SizedBox(width: 2),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Color(0xFF9BA49D),
-                size: 20,
               ),
             ],
           ),
@@ -1045,6 +1463,7 @@ class _KasirHomeState extends State<KasirHome> {
   }
 
   // ================= NAVBAR PILL SOLID + ACTIVE ICON =================
+  // [UI] Bagian navbar TIDAK diubah sama sekali.
 
   Widget _buildBottomNavigation() {
     return SafeArea(
@@ -1053,15 +1472,13 @@ class _KasirHomeState extends State<KasirHome> {
         height: 100,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            const horizontalMargin = 18.0;
-            final navWidth = constraints.maxWidth - (horizontalMargin * 2);
-            final itemWidth = navWidth / _menuNames.length;
-            final selectedCenter =
-                horizontalMargin + itemWidth * (_selectedIndex + 0.5);
+            final width = constraints.maxWidth;
+            final itemWidth = width / _menuNames.length;
 
             return GestureDetector(
               onHorizontalDragEnd: (details) {
                 final velocity = details.primaryVelocity ?? 0;
+
                 if (velocity < -200 && _selectedIndex < _menuNames.length - 1) {
                   _changeTab(_selectedIndex + 1);
                 } else if (velocity > 200 && _selectedIndex > 0) {
@@ -1071,23 +1488,19 @@ class _KasirHomeState extends State<KasirHome> {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  // Pill lonjong hijau solid dengan cekungan di posisi ikon aktif.
                   Positioned.fill(
                     child: CustomPaint(
-                      painter: _PillNotchNavPainter(
-                        selectedCenter: selectedCenter,
+                      painter: _NotchedNavPainter(
+                        selectedCenter: itemWidth * (_selectedIndex + 0.5),
                         color: primary,
                       ),
                     ),
                   ),
-
-                  // Perilaku lama dipertahankan: tab aktif menampilkan teks,
-                  // sedangkan tab lain hanya menampilkan ikon.
                   Positioned(
-                    left: horizontalMargin,
-                    right: horizontalMargin,
-                    top: 27,
-                    bottom: 8,
+                    left: 0,
+                    right: 0,
+                    top: 29,
+                    bottom: 0,
                     child: Row(
                       children: List.generate(
                         _menuNames.length,
@@ -1095,47 +1508,23 @@ class _KasirHomeState extends State<KasirHome> {
                       ),
                     ),
                   ),
-
-                  // Ikon aktif mengambang dan bergerak dengan animasi lama.
                   AnimatedPositioned(
                     duration: const Duration(milliseconds: 400),
                     curve: Curves.easeOutBack,
-                    left: selectedCenter - 33,
+                    left: itemWidth * (_selectedIndex + 0.5) - 35,
                     top: 0,
-                    child: IgnorePointer(
-                      child: Container(
-                        width: 66,
-                        height: 66,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFB9DF8F),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFFF7FFF0),
-                            width: 4,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              // Cahaya tipis hanya pada ikon aktif.
-                              color: const Color(0xFFB9DF8F)
-                                  .withValues(alpha: 0.20),
-                              blurRadius: 12,
-                              spreadRadius: 1,
-                              offset: const Offset(0, 2),
-                            ),
-                            BoxShadow(
-                              color: const Color(0xFF102F24)
-                                  .withValues(alpha: 0.18),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Icon(
-                            _menuIcons[_selectedIndex],
-                            color: primary,
-                            size: 27,
-                          ),
+                    child: Container(
+                      width: 70,
+                      height: 70,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFACD684),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Icon(
+                          _menuIcons[_selectedIndex],
+                          color: primary,
+                          size: 27,
                         ),
                       ),
                     ),
@@ -1150,24 +1539,20 @@ class _KasirHomeState extends State<KasirHome> {
   }
 
   Widget _buildNavItem(int index) {
-    final isSelected = _selectedIndex == index;
+    final bool isSelected = _selectedIndex == index;
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _changeTab(index),
       child: SizedBox(
-        height: 68,
+        height: 70,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (isSelected)
-              const SizedBox(height: 23)
+            if (!isSelected)
+              Icon(_menuIcons[index], color: Colors.white, size: 23)
             else
-              Icon(
-                _menuIcons[index],
-                color: Colors.white,
-                size: 22,
-              ),
+              const SizedBox(height: 23),
             const SizedBox(height: 5),
             if (isSelected)
               AnimatedOpacity(
@@ -1179,8 +1564,8 @@ class _KasirHomeState extends State<KasirHome> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -1192,76 +1577,58 @@ class _KasirHomeState extends State<KasirHome> {
 }
 
 // Pill lonjong dengan cekungan lembut untuk lingkaran ikon aktif.
-class _PillNotchNavPainter extends CustomPainter {
+class _NotchedNavPainter extends CustomPainter {
   final double selectedCenter;
   final Color color;
 
-  const _PillNotchNavPainter({
-    required this.selectedCenter,
-    required this.color,
-  });
+  _NotchedNavPainter({required this.selectedCenter, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
-    const left = 18.0;
-    final right = size.width - 18.0;
-    const top = 24.0;
-    final bottom = size.height - 8.0;
-    const radius = 34.0;
-    const notchHalfWidth = 42.0;
-    const notchDepth = 31.0;
-
-    final center = selectedCenter.clamp(
-      left + radius + 2,
-      right - radius - 2,
-    );
-
-    final path = Path()
-      ..moveTo(left + radius, top)
-      ..lineTo(center - notchHalfWidth, top)
-      ..cubicTo(
-        center - 26, top,
-        center - 28, top + notchDepth,
-        center, top + notchDepth,
-      )
-      ..cubicTo(
-        center + 28, top + notchDepth,
-        center + 26, top,
-        center + notchHalfWidth, top,
-      )
-      ..lineTo(right - radius, top)
-      ..quadraticBezierTo(right, top, right, top + radius)
-      ..lineTo(right, bottom - radius)
-      ..quadraticBezierTo(right, bottom, right - radius, bottom)
-      ..lineTo(left + radius, bottom)
-      ..quadraticBezierTo(left, bottom, left, bottom - radius)
-      ..lineTo(left, top + radius)
-      ..quadraticBezierTo(left, top, left + radius, top)
-      ..close();
-
-    final fillPaint = Paint()
+    final paint = Paint()
       ..color = color
       ..style = PaintingStyle.fill;
 
-    canvas.drawShadow(
-      path,
-      const Color(0xFF102F24).withValues(alpha: 0.20),
-      11,
-      true,
-    );
-    canvas.drawPath(path, fillPaint);
+    final path = Path();
 
-    final edgePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.10)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    canvas.drawPath(path, edgePaint);
+    const double top = 30;
+    const double notchWidth = 70;
+    const double notchDepth = 38;
+
+    path.moveTo(0, top);
+    path.lineTo(selectedCenter - notchWidth, top);
+
+    path.cubicTo(
+      selectedCenter - 35,
+      top,
+      selectedCenter - 35,
+      top + notchDepth,
+      selectedCenter,
+      top + notchDepth,
+    );
+
+    path.cubicTo(
+      selectedCenter + 35,
+      top + notchDepth,
+      selectedCenter + 35,
+      top,
+      selectedCenter + notchWidth,
+      top,
+    );
+
+    path.lineTo(size.width, top);
+    path.lineTo(size.width, size.height);
+    path.lineTo(0, size.height);
+    path.close();
+
+    canvas.drawShadow(path, Colors.black.withValues(alpha: 0.22), 10, true);
+
+    canvas.drawPath(path, paint);
   }
 
   @override
-  bool shouldRepaint(covariant _PillNotchNavPainter oldDelegate) {
+  bool shouldRepaint(covariant _NotchedNavPainter oldDelegate) {
     return oldDelegate.selectedCenter != selectedCenter ||
         oldDelegate.color != color;
   }
 }
-

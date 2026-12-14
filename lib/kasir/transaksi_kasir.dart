@@ -31,7 +31,6 @@ class _TransaksiKasirPageState extends State<TransaksiKasirPage> {
   static const Color muted = Color(0xFF758078);
   static const Color softGreen = Color(0xFFEAF4EA);
 
-  late final Future<String> _cashierNameFuture;
   late final Future<Stream<QuerySnapshot<Map<String, dynamic>>>>
       _cashierOrdersStreamFuture;
 
@@ -42,32 +41,19 @@ class _TransaksiKasirPageState extends State<TransaksiKasirPage> {
   @override
   void initState() {
     super.initState();
-    _cashierNameFuture = _loadCashierName();
-    _cashierOrdersStreamFuture = _cashierNameFuture.then((cashierName) {
-      return FirebaseFirestore.instance
-          .collection('orders')
-          .where('cashierName', isEqualTo: cashierName)
-          .snapshots();
-    });
-  }
-
-  Future<String> _loadCashierName() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      throw StateError('Sesi login kasir tidak ditemukan. Silakan login kembali.');
+      _cashierOrdersStreamFuture = Future.error(
+        StateError('Sesi login kasir tidak ditemukan. Silakan login kembali.'),
+      );
+    } else {
+      _cashierOrdersStreamFuture = Future.value(
+        FirebaseFirestore.instance
+            .collection('orders')
+            .where('cashierUid', isEqualTo: user.uid)
+            .snapshots(),
+      );
     }
-
-    final profile = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(user.uid)
-        .get();
-    final name = (profile.data()?['nama'] ?? '').toString().trim();
-
-    if (name.isEmpty) {
-      throw StateError('Nama kasir tidak ditemukan pada profil pengguna.');
-    }
-
-    return name;
   }
 
   @override
@@ -548,10 +534,11 @@ class _TransaksiKasirPageState extends State<TransaksiKasirPage> {
                   color: primary,
                   backgroundColor: Colors.white,
                   onRefresh: () async {
-                    final cashierName = await _cashierNameFuture;
+                    final user = FirebaseAuth.instance.currentUser;
+                    if (user == null) return;
                     await FirebaseFirestore.instance
                         .collection('orders')
-                        .where('cashierName', isEqualTo: cashierName)
+                        .where('cashierUid', isEqualTo: user.uid)
                         .get(const GetOptions(source: Source.server));
                   },
                   child: ListView(
