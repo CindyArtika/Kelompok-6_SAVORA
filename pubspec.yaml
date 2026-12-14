@@ -1,3 +1,4 @@
+
 name: tubes_pemmob
 description: "A new Flutter project."
 publish_to: "none"
@@ -14,14 +15,15 @@ dependencies:
   cupertino_icons: ^1.0.8
   firebase_core: ^4.15.2
   firebase_auth: ^6.7.1
+  firebase_storage: ^13.6.1
   google_sign_in: ^7.2.0
   cloud_firestore: 6.10.2
   image_picker: ^1.2.4
   path_provider: ^2.1.6
   pdf: ^3.13.1
   printing: ^5.15.1
-  excel_plus: 2.29.4
-  share_plus: 11.1.0
+  excel_plus: ^2.29.4
+  share_plus: ^13.3.1
   cross_file: 0.3.5+5
 
 dev_dependencies:
@@ -46,6 +48,10 @@ flutter:
     - assets/images/Menu_Pastry/
     - assets/images/Menu_Minuman/
     - assets/data/data_stok_bahan_savora.json
+    - assets/images/
+    - assets/images/Pastry/
+    - assets/images/Bahan_Minuman/
+
   #   - images/a_dot_ham.jpeg
 
   # To add assets to your application, add an assets section, like this:
