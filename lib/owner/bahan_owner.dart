@@ -1,4 +1,3 @@
-
 import 'dart:io';
 import 'dart:async';
 
@@ -24,8 +23,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
   static const Color safeBg = Color(0xFFE5F5E2);
 
   final FirestoreService _firestoreService = FirestoreService();
-  final TextEditingController _searchController =
-      TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
   StreamSubscription? _bahanSubscription;
 
@@ -43,22 +41,21 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
   }
 
   void _dengarkanDataBahan() {
-    _bahanSubscription =
-        _firestoreService.streamBahan().listen(
+    _bahanSubscription = _firestoreService.streamBahan().listen(
       (snapshot) {
         if (!mounted) return;
 
         setState(() {
           _bahan
             ..clear()
-            ..addAll(snapshot.docs.map((doc) {
-              return {
-                ..._firestoreService.konversiDataBahan(
-                  doc.data(),
-                ),
-                'id': doc.id,
-              };
-            }));
+            ..addAll(
+              snapshot.docs.map((doc) {
+                return {
+                  ..._firestoreService.konversiDataBahan(doc.data()),
+                  'id': doc.id,
+                };
+              }),
+            );
 
           _sedangMemuat = false;
         });
@@ -102,6 +99,43 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     return 'Rp${buffer.toString()}';
   }
 
+  // LABEL HARGA BERDASARKAN SATUAN BAHAN
+  String _labelHargaBahan(String? satuan) {
+    switch ((satuan ?? '').trim().toLowerCase()) {
+      case 'botol':
+        return 'Harga per Botol';
+      case 'pack':
+        return 'Harga per Pack';
+      case 'kg':
+        return 'Harga per Kg';
+      case 'pcs':
+        return 'Harga per Pcs';
+      case 'gram':
+        return 'Harga per 250 Gram';
+      case 'roll':
+        return 'Harga per Roll';
+      case 'box':
+        return 'Harga per Box';
+      case 'set':
+        return 'Harga per Set';
+      case 'kaleng':
+        return 'Harga per Kaleng';
+      case 'liter':
+        return 'Harga per Liter';
+      default:
+        return 'Harga Satuan';
+    }
+  }
+
+  // MENGHITUNG NILAI TOTAL STOK BERDASARKAN SATUAN
+  double _hitungNilaiTotalStok(num harga, num stok, String? satuan) {
+    if ((satuan ?? '').trim().toLowerCase() == 'gram') {
+      return harga.toDouble() * stok.toDouble() / 250;
+    }
+
+    return harga.toDouble() * stok.toDouble();
+  }
+
   DateTime? _tanggalPembaruan(Map<String, dynamic> item) {
     final value = item['updatedAt'] ?? item['createdAt'];
     if (value == null) return null;
@@ -125,10 +159,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
   }
 
   // NILAI STOK
-  double _nilaiStok(
-    Map<String, dynamic> item,
-    String key,
-  ) {
+  double _nilaiStok(Map<String, dynamic> item, String key) {
     return (item[key] as num?)?.toDouble() ?? 0;
   }
 
@@ -162,44 +193,63 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     if (_selectedKategori == 'Semua') return _bahan;
 
     return _bahan.where((item) {
-      final kategoriItem =
-          (item['kategoriUtama'] ?? item['kategori'] ?? '')
-              .toString()
-              .trim();
+      final kategoriItem = (item['kategoriUtama'] ?? item['kategori'] ?? '')
+          .toString()
+          .trim();
       return kategoriItem == _selectedKategori;
     }).toList();
   }
 
-  int get _jumlahKrisis =>
-      _bahanSesuaiKategori.where(_stokKrisis).length;
+  int get _jumlahKrisis => _bahanSesuaiKategori.where(_stokKrisis).length;
 
-  int get _jumlahMenipis =>
-      _bahanSesuaiKategori.where(_stokMenipis).length;
+  int get _jumlahMenipis => _bahanSesuaiKategori.where(_stokMenipis).length;
 
-  int get _jumlahAman =>
-      _bahanSesuaiKategori.where(_stokAman).length;
+  int get _jumlahAman => _bahanSesuaiKategori.where(_stokAman).length;
 
   List<String> get _daftarKategori {
-    final kategori = _bahan
-        .map((item) => (item['kategoriUtama'] ?? item['kategori'] ?? '')
-            .toString().trim())
-        .where((value) => value.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final kategori =
+        _bahan
+            .map(
+              (item) => (item['kategoriUtama'] ?? item['kategori'] ?? '')
+                  .toString()
+                  .trim(),
+            )
+            .where((value) => value.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
     return ['Semua', ...kategori];
   }
 
+  // MENGHITUNG PERSENTASE STOK TERHADAP BATAS MINIMUM
+  double _persentaseStok(Map<String, dynamic> item) {
+    final stok = _nilaiStok(item, 'stok');
+    final minimum = _nilaiStok(item, 'minimum');
+
+    if (minimum <= 0) return 0;
+
+    return (stok / minimum) * 100;
+  }
+
+  // BAHAN PERLU PERHATIAN - URUTAN PRIORITAS
   List<Map<String, dynamic>> get _bahanPerluPerhatian {
     final hasil = _bahan.where(
       (item) => _stokKrisis(item) || _stokMenipis(item),
     ).toList();
+
     hasil.sort((a, b) {
+      // KRISIS SELALU DIDAHULUKAN
       final statusA = _stokKrisis(a) ? 0 : 1;
       final statusB = _stokKrisis(b) ? 0 : 1;
-      if (statusA != statusB) return statusA.compareTo(statusB);
-      return _nilaiStok(a, 'stok').compareTo(_nilaiStok(b, 'stok'));
+
+      if (statusA != statusB) {
+        return statusA.compareTo(statusB);
+      }
+
+      // URUTKAN DARI PERSENTASE STOK TERENDAH
+      return _persentaseStok(a).compareTo(_persentaseStok(b));
     });
+
     return hasil;
   }
 
@@ -218,12 +268,14 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
           .toString()
           .toLowerCase();
 
-      final cocokSearch = query.isEmpty ||
+      final cocokSearch =
+          query.isEmpty ||
           nama.contains(query) ||
           kategori.contains(query) ||
           kategoriUtama.contains(query);
 
-      final cocokFilter = _selectedFilter == 'Semua' ||
+      final cocokFilter =
+          _selectedFilter == 'Semua' ||
           (_selectedFilter == 'Krisis' && _stokKrisis(item)) ||
           (_selectedFilter == 'Menipis' && _stokMenipis(item)) ||
           (_selectedFilter == 'Aman' && _stokAman(item));
@@ -245,9 +297,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
       body: SafeArea(
         top: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            20, 8, 20, 30,
-          ),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
           children: [
             _buildHero(),
 
@@ -277,20 +327,14 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
             if (_sedangMemuat)
               const Padding(
                 padding: EdgeInsets.all(30),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: primary,
-                  ),
-                ),
+                child: Center(child: CircularProgressIndicator(color: primary)),
               )
             else if (_filteredBahan.isEmpty)
               _buildEmptyState()
             else
               ..._filteredBahan.map((item) {
                 return Padding(
-                  padding: const EdgeInsets.only(
-                    bottom: 13,
-                  ),
+                  padding: const EdgeInsets.only(bottom: 13),
                   child: _buildBahanCard(item),
                 );
               }),
@@ -317,11 +361,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                 return const RadialGradient(
                   center: Alignment(0.45, 0.45),
                   radius: 0.85,
-                  colors: [
-                    Colors.black,
-                    Colors.black,
-                    Colors.transparent,
-                  ],
+                  colors: [Colors.black, Colors.black, Colors.transparent],
                   stops: [0.0, 0.58, 1.0],
                 ).createShader(bounds);
               },
@@ -330,8 +370,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                 'assets/images/bahan/header_bahan.png',
                 fit: BoxFit.contain,
                 alignment: Alignment.centerRight,
-                errorBuilder: (_, _, _) =>
-                    const SizedBox.shrink(),
+                errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
             ),
           ),
@@ -449,19 +488,12 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     required Color cardBg,
   }) {
     return Container(
-      constraints: const BoxConstraints(
-        minHeight: 104,
-      ),
-      padding: const EdgeInsets.fromLTRB(
-        11, 10, 8, 9,
-      ),
+      constraints: const BoxConstraints(minHeight: 104),
+      padding: const EdgeInsets.fromLTRB(11, 10, 8, 9),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(23),
-        border: Border.all(
-          color: Colors.white,
-          width: 2,
-        ),
+        border: Border.all(color: Colors.white, width: 2),
         boxShadow: [
           BoxShadow(
             color: primary.withValues(alpha: 0.07),
@@ -476,15 +508,8 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
           Container(
             width: 34,
             height: 34,
-            decoration: BoxDecoration(
-              color: iconBg,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              icon,
-              color: iconColor,
-              size: 21,
-            ),
+            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+            child: Icon(icon, color: iconColor, size: 21),
           ),
 
           const SizedBox(height: 6),
@@ -568,9 +593,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9, vertical: 5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFE7C5),
                   borderRadius: BorderRadius.circular(20),
@@ -587,12 +610,14 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
             ],
           ),
           const SizedBox(height: 12),
-          ...semua.take(3).map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _buildAttentionCard(item),
-            ),
-          ),
+          ...semua
+              .take(3)
+              .map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _buildAttentionCard(item),
+                ),
+              ),
           if (semua.length > 3)
             Center(
               child: TextButton.icon(
@@ -664,19 +689,10 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
       },
       decoration: InputDecoration(
         isDense: true,
-        constraints: const BoxConstraints(
-          minHeight: 42,
-        ),
+        constraints: const BoxConstraints(minHeight: 42),
         hintText: 'Cari nama atau kategori bahan...',
-        hintStyle: const TextStyle(
-          color: Color(0xFF8B9690),
-          fontSize: 12,
-        ),
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          color: primary,
-          size: 20,
-        ),
+        hintStyle: const TextStyle(color: Color(0xFF8B9690), fontSize: 12),
+        prefixIcon: const Icon(Icons.search_rounded, color: primary, size: 20),
         prefixIconConstraints: const BoxConstraints(
           minWidth: 40,
           minHeight: 40,
@@ -693,11 +709,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                 },
                 icon: const Icon(Icons.close_rounded, color: muted, size: 18),
               ),
-            Container(
-              width: 1,
-              height: 25,
-              color: line,
-            ),
+            Container(width: 1, height: 25, color: line),
             PopupMenuButton<String>(
               tooltip: 'Filter kategori',
               onSelected: (value) {
@@ -715,7 +727,11 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                       child: Row(
                         children: [
                           if (_selectedKategori == kategori)
-                            const Icon(Icons.check_rounded, color: primary, size: 17)
+                            const Icon(
+                              Icons.check_rounded,
+                              color: primary,
+                              size: 17,
+                            )
                           else
                             const SizedBox(width: 17),
                           const SizedBox(width: 8),
@@ -730,10 +746,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
         ),
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 8,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(17),
           borderSide: const BorderSide(color: line),
@@ -744,10 +757,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(17),
-          borderSide: const BorderSide(
-            color: primary,
-            width: 1.2,
-          ),
+          borderSide: const BorderSide(color: primary, width: 1.2),
         ),
       ),
     );
@@ -771,9 +781,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
-              label: Text(
-                '${entry.$1} (${entry.$2})',
-              ),
+              label: Text('${entry.$1} (${entry.$2})'),
               selected: selected,
               onSelected: (_) {
                 _selectFilter(entry.$1);
@@ -781,25 +789,18 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
               selectedColor: primary,
               backgroundColor: Colors.white,
               labelStyle: TextStyle(
-                color: selected
-                    ? Colors.white
-                    : const Color(0xFF58645D),
+                color: selected ? Colors.white : const Color(0xFF58645D),
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
               ),
               side: BorderSide(
-                color: selected
-                    ? primary
-                    : const Color(0xFFDDE6DF),
+                color: selected ? primary : const Color(0xFFDDE6DF),
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
               showCheckmark: false,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 9,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             ),
           );
         }).toList(),
@@ -838,10 +839,16 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                   child: imagePath.isEmpty
                       ? _imageFallback()
                       : imagePath.startsWith('assets/')
-                          ? Image.asset(imagePath, fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _imageFallback())
-                          : Image.file(File(imagePath), fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _imageFallback()),
+                      ? Image.asset(
+                          imagePath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _imageFallback(),
+                        )
+                      : Image.file(
+                          File(imagePath),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _imageFallback(),
+                        ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -872,14 +879,25 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: krisis ? const Color(0xFFFDE8E7) : warningBg,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
-                            krisis ? 'Stok krisis' : menipis ? 'Stok menipis' : 'Stok aman',
-                            style: TextStyle(color: warna, fontSize: 9, fontWeight: FontWeight.w800),
+                            krisis
+                                ? 'Stok krisis'
+                                : menipis
+                                ? 'Stok menipis'
+                                : 'Stok aman',
+                            style: TextStyle(
+                              color: warna,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 7),
@@ -924,27 +942,25 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     final statusText = krisis
         ? 'Stok krisis'
         : menipis
-            ? 'Stok menipis'
-            : 'Stok aman';
+        ? 'Stok menipis'
+        : 'Stok aman';
 
     final statusColor = krisis
         ? Colors.red
         : menipis
-            ? warning
-            : safe;
+        ? warning
+        : safe;
 
     final statusBg = krisis
         ? const Color(0xFFFDE8E7)
         : menipis
-            ? warningBg
-            : safeBg;
+        ? warningBg
+        : safeBg;
 
     // TARGET STOK AMAN = 2 KALI BATAS MINIMUM
     final targetStokAman = minimum * 2;
 
-    final ratio = targetStokAman <= 0
-        ? 0.0
-        : stok / targetStokAman;
+    final ratio = targetStokAman <= 0 ? 0.0 : stok / targetStokAman;
 
     final barValue = ratio.clamp(0.0, 1.0);
     final percentText = '${(barValue * 100).round()}%';
@@ -952,16 +968,15 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     final satuan = item['satuan']?.toString() ?? '';
     final imagePath = item['gambar']?.toString() ?? '';
     final harga = _nilaiStok(item, 'harga');
-    final nilaiTotalStok = stok * harga;
+
+    final nilaiTotalStok = _hitungNilaiTotalStok(harga, stok, satuan);
 
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFF0F3F0),
-        ),
+        border: Border.all(color: const Color(0xFFF0F3F0)),
         boxShadow: [
           BoxShadow(
             color: primary.withValues(alpha: 0.05),
@@ -983,18 +998,16 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                   child: imagePath.isEmpty
                       ? _imageFallback()
                       : imagePath.startsWith('assets/')
-                          ? Image.asset(
-                              imagePath,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  _imageFallback(),
-                            )
-                          : Image.file(
-                              File(imagePath),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) =>
-                                  _imageFallback(),
-                            ),
+                      ? Image.asset(
+                          imagePath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _imageFallback(),
+                        )
+                      : Image.file(
+                          File(imagePath),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _imageFallback(),
+                        ),
                 ),
               ),
 
@@ -1019,10 +1032,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
 
                     Text(
                       item['kategori']?.toString() ?? '',
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 10,
-                      ),
+                      style: const TextStyle(color: muted, fontSize: 10),
                     ),
 
                     const SizedBox(height: 7),
@@ -1041,8 +1051,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                               children: [
                                 const TextSpan(text: 'Stok: '),
                                 TextSpan(
-                                  text:
-                                      '${_formatNumber(stok)} $satuan',
+                                  text: '${_formatNumber(stok)} $satuan',
                                   style: TextStyle(
                                     color: statusColor,
                                     fontWeight: FontWeight.w900,
@@ -1072,8 +1081,8 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                                 krisis
                                     ? Icons.error_outline_rounded
                                     : menipis
-                                        ? Icons.warning_amber_rounded
-                                        : Icons.check_rounded,
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.check_rounded,
                                 size: 10,
                                 color: statusColor,
                               ),
@@ -1126,7 +1135,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                   children: [
                     Expanded(
                       child: _detailInfo(
-                        'Harga per $satuan',
+                        _labelHargaBahan(satuan),
                         _formatRupiah(harga),
                         Icons.sell_outlined,
                       ),
@@ -1178,13 +1187,12 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
                     value: barValue,
                     minHeight: 8,
                     backgroundColor: const Color(0xFFE9ECE9),
-                    valueColor:
-                        AlwaysStoppedAnimation<Color>(
+                    valueColor: AlwaysStoppedAnimation<Color>(
                       krisis
                           ? Colors.red
                           : menipis
-                              ? const Color(0xFFE98B12)
-                              : const Color(0xFF42B51D),
+                          ? const Color(0xFFE98B12)
+                          : const Color(0xFF42B51D),
                     ),
                   ),
                 ),
@@ -1245,21 +1253,14 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
   Widget _imageFallback() {
     return Container(
       color: const Color(0xFFEAF2EC),
-      child: const Icon(
-        Icons.inventory_2_outlined,
-        color: primary,
-        size: 34,
-      ),
+      child: const Icon(Icons.inventory_2_outlined, color: primary, size: 34),
     );
   }
 
   // EMPTY STATE
   Widget _buildEmptyState() {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 38,
-        horizontal: 20,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -1267,11 +1268,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
       ),
       child: const Column(
         children: [
-          Icon(
-            Icons.inventory_2_outlined,
-            color: Color(0xFFB7C5BA),
-            size: 48,
-          ),
+          Icon(Icons.inventory_2_outlined, color: Color(0xFFB7C5BA), size: 48),
 
           SizedBox(height: 12),
 
@@ -1289,17 +1286,13 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
           Text(
             'Coba ubah kata kunci atau filter pencarian.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: muted,
-              fontSize: 11,
-            ),
+            style: TextStyle(color: muted, fontSize: 11),
           ),
         ],
       ),
     );
   }
 }
-
 
 class _SemuaBahanPerhatianPage extends StatefulWidget {
   const _SemuaBahanPerhatianPage({
@@ -1315,8 +1308,7 @@ class _SemuaBahanPerhatianPage extends StatefulWidget {
       _SemuaBahanPerhatianPageState();
 }
 
-class _SemuaBahanPerhatianPageState
-    extends State<_SemuaBahanPerhatianPage> {
+class _SemuaBahanPerhatianPageState extends State<_SemuaBahanPerhatianPage> {
   static const Color primary = Color(0xFF143C2D);
   static const Color background = Color(0xFFF3F8F4);
   static const Color muted = Color(0xFF89958E);
@@ -1325,23 +1317,26 @@ class _SemuaBahanPerhatianPageState
   String _selectedCategory = 'Semua';
 
   List<String> get _categories {
-    final categories = widget.bahan
-        .map((item) =>
-            (item['kategoriUtama'] ?? item['kategori'] ?? '')
-                .toString()
-                .trim())
-        .where((category) => category.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final categories =
+        widget.bahan
+            .map(
+              (item) => (item['kategoriUtama'] ?? item['kategori'] ?? '')
+                  .toString()
+                  .trim(),
+            )
+            .where((category) => category.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
     return ['Semua', ...categories];
   }
 
   List<Map<String, dynamic>> get _filteredBahan {
     if (_selectedCategory == 'Semua') return widget.bahan;
     return widget.bahan.where((item) {
-      final category =
-          (item['kategoriUtama'] ?? item['kategori'] ?? '').toString().trim();
+      final category = (item['kategoriUtama'] ?? item['kategori'] ?? '')
+          .toString()
+          .trim();
       return category == _selectedCategory;
     }).toList();
   }
@@ -1376,24 +1371,26 @@ class _SemuaBahanPerhatianPageState
                 child: DropdownButton<String>(
                   value: _selectedCategory,
                   isExpanded: true,
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded,
-                      color: primary),
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: primary,
+                  ),
                   borderRadius: BorderRadius.circular(14),
                   hint: const Text('Pilih kategori'),
                   items: _categories
-                      .map((category) => DropdownMenuItem<String>(
-                            value: category,
-                            child: Text(
-                              category == 'Semua'
-                                  ? 'Semua Kategori'
-                                  : category,
-                              style: const TextStyle(
-                                color: primary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
+                      .map(
+                        (category) => DropdownMenuItem<String>(
+                          value: category,
+                          child: Text(
+                            category == 'Semua' ? 'Semua Kategori' : category,
+                            style: const TextStyle(
+                              color: primary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
                             ),
-                          ))
+                          ),
+                        ),
+                      )
                       .toList(),
                   onChanged: (value) {
                     if (value == null) return;
@@ -1411,8 +1408,11 @@ class _SemuaBahanPerhatianPageState
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: const [
-                          Icon(Icons.inventory_2_outlined,
-                              size: 42, color: muted),
+                          Icon(
+                            Icons.inventory_2_outlined,
+                            size: 42,
+                            color: muted,
+                          ),
                           SizedBox(height: 10),
                           Text(
                             'Tidak ada bahan perlu perhatian\nuntuk kategori ini.',
@@ -1426,8 +1426,7 @@ class _SemuaBahanPerhatianPageState
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) =>
                         widget.itemBuilder(filtered[index]),
                   ),
