@@ -278,11 +278,16 @@ class _AdminHomeState extends State<AdminHome> {
                   return _isToday(data['date'] ?? data['createdAt']);
                 }).toList();
 
-                final stockValue = stocks.fold<double>(0, (total, item) {
-                  return total +
-                      _toDouble(item['stockQty']) *
-                      _toDouble(item['pricePerUnit']);
-                });
+                  final stockValue = stocks.fold<double>(0, (total, item) {
+                    final stok = _toDouble(item['stockQty']);
+                    final harga = _toDouble(item['pricePerUnit']);
+                    final satuan = (item['unit'] ?? '').toString().trim().toLowerCase();
+                    final nilaiStok = satuan == 'gram'
+                        ? (stok / 250) * harga
+                        : stok * harga;
+
+                    return total + nilaiStok;
+                  });
                 final lowStocks = stocks.where((item) {
                   return _toDouble(item['stockQty']) <=
                       _toDouble(item['minimumThreshold']);
@@ -440,6 +445,10 @@ class _AdminHomeState extends State<AdminHome> {
 
   String? _stockImage(String name) {
     final value = name.toLowerCase();
+   
+    if (value.contains('air mineral')) {
+  return 'assets/images/Bahan_Minuman/air_mineral.png';
+    }
 
     if (value.contains('alas kertas pastry')) {
       return 'assets/images/Pastry/alas_kertas_pastry.png';

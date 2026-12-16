@@ -167,7 +167,15 @@ class _InvItem {
   final String unit;
   final double stock;
   final double price;
-  double get value => stock * price;
+
+  double get value {
+    if (unit.trim().toLowerCase() == 'gram') {
+      return (stock / 250) * price;
+    }
+
+    return stock * price;
+  }
+
   const _InvItem(this.name, this.unit, this.stock, this.price);
 }
 
@@ -331,50 +339,62 @@ class _LaporanOwnerState extends State<LaporanOwner> {
   }
 
   // Nilai persediaan = stok x harga satuan (rumus sama dengan halaman Bahan).
-  void _listenInventory() {
-    _stockSub = StockFirestoreService.watchStocks().listen(
-      (snap) {
-        double total = 0;
-        int missing = 0;
-        final values = <_InvItem>[];
+ void _listenInventory() {
+  _stockSub = StockFirestoreService.watchStocks().listen(
+    (snap) {
+      double total = 0;
+      int missing = 0;
+      final values = <_InvItem>[];
 
-        for (final doc in snap.docs) {
-          final m = doc.data();
-          final stock = _d(m['stockQty']);
-          final price = _d(m['pricePerUnit'] ?? m['price'] ?? m['harga']);
-          if (price <= 0) {
-            missing++;
-            continue;
-          }
-          final value = stock * price;
-          total += value;
-          if (value > 0) {
-            values.add(_InvItem(
-              (m['name'] ?? '-').toString(),
-              (m['unit'] ?? '').toString(),
-              stock,
-              price,
-            ));
-          }
+      for (final doc in snap.docs) {
+        final m = doc.data();
+
+        final stock = _d(m['stockQty']);
+        final price = _d(
+          m['pricePerUnit'] ?? m['price'] ?? m['harga'],
+        );
+
+        if (price <= 0) {
+          missing++;
+          continue;
         }
-        values.sort((a, b) => b.value.compareTo(a.value));
 
-        if (!mounted) return;
-        setState(() {
-          _inventory = _Inventory(
-            total: total,
-            itemCount: snap.docs.length,
-            missingPrice: missing,
-            top: values.take(5).toList(),
-          );
-          _inventoryError = false;
-        });
-      },
-      onError: (Object e) {
-        if (mounted) setState(() => _inventoryError = true);
-      },
-    );
-  }
+        final item = _InvItem(
+          (m['name'] ?? '-').toString(),
+          (m['unit'] ?? '').toString(),
+          stock,
+          price,
+        );
+
+        total += item.value;
+
+        if (item.value > 0) {
+          values.add(item);
+        }
+      }
+
+      values.sort((a, b) => b.value.compareTo(a.value));
+
+      if (!mounted) return;
+
+      setState(() {
+        _inventory = _Inventory(
+          total: total,
+          itemCount: snap.docs.length,
+          missingPrice: missing,
+          top: values.take(5).toList(),
+        );
+
+        _inventoryError = false;
+      });
+    },
+    onError: (Object e) {
+      if (mounted) {
+        setState(() => _inventoryError = true);
+      }
+    },
+  );
+}
 
   // Menghitung ulang rentang dan membuat stream baru. Dipanggil di initState
   // atau di dalam setState saat periode berubah.
@@ -1556,9 +1576,9 @@ class _LaporanOwnerState extends State<LaporanOwner> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Stok saat ini dikali harga satuan tiap bahan, dan tidak bergantung '
-            'pada periode yang dipilih. Harga harus sesuai satuan stok (stok dalam '
-            'Gram berarti harga per Gram). Rincian perhitungan ada di bawah tiap bahan.',
+        'Nilai persediaan dihitung berdasarkan stok dan satuan harga masing-masing '
+        'bahan. Khusus bahan dengan satuan Gram, harga menggunakan dasar per 250 Gram. '
+        'Perhitungan tidak bergantung pada periode yang dipilih.',
             style: TextStyle(color: muted, fontSize: 11, height: 1.4),
           ),
           const SizedBox(height: 12),
@@ -1583,7 +1603,9 @@ class _LaporanOwnerState extends State<LaporanOwner> {
                 e.value,
                 inv.total,
                 const Color(0xFF4776B8),
-                note: '${_fmtQ(e.stock)} ${e.unit} x ${_rupiah(e.price)} per ${e.unit}',
+                note: e.unit.trim().toLowerCase() == 'gram'
+               ? '${_fmtQ(e.stock)} Gram x ${_rupiah(e.price)} per 250 Gram'
+               : '${_fmtQ(e.stock)} ${e.unit} x ${_rupiah(e.price)} per ${e.unit}',
               ),
             ),
           ],

@@ -157,7 +157,9 @@ class StockFirestoreService {
       final stockName = (stockData['name'] ?? 'Bahan').toString();
       final unit = (stockData['unit'] ?? 'Pcs').toString();
       final pricePerUnit = _asDouble(stockData['pricePerUnit']);
-      final lossValue = quantity * pricePerUnit;
+      final lossValue = unit.toLowerCase() == 'gram'
+    ? (quantity / 250) * pricePerUnit
+    : quantity * pricePerUnit;
       final recorderName =
           (userData['nama'] ?? user.displayName ?? 'Kepala Dapur').toString();
 

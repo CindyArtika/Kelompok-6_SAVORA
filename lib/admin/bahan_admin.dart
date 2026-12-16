@@ -88,7 +88,42 @@ class _BahanAdminState extends State<BahanAdmin> {
   double _nilaiStok(Map<String, dynamic> item, String key) {
     return (item[key] as num?)?.toDouble() ?? 0;
   }
-
+  // LABEL HARGA BERDASARKAN SATUAN BAHAN
+// LABEL HARGA BERDASARKAN SATUAN BAHAN
+String _labelHargaBahan(String? satuan) {
+  switch ((satuan ?? '').trim().toLowerCase()) {
+    case 'botol':
+      return 'Harga per Botol';
+    case 'pack':
+      return 'Harga per Pack';
+    case 'kg':
+    case 'kilo':
+    case 'kilogram':
+      return 'Harga per Kg';
+    case 'pcs':
+      return 'Harga per Pcs';
+    case 'gram':
+      return 'Harga per 250 Gram';
+    case 'roll':
+      return 'Harga per Roll';
+    case 'box':
+      return 'Harga per Box';
+    case 'set':
+      return 'Harga per Set';
+    case 'kaleng':
+      return 'Harga per Kaleng';
+    case 'liter':
+      return 'Harga per Liter';
+    case 'sachet':
+      return 'Harga per Sachet';
+    case 'kotak':
+      return 'Harga per Kotak';
+    case 'karton':
+      return 'Harga per Karton';
+    default:
+      return 'Harga Satuan';
+  }
+}
   // Batas kritis mengikuti aturan Owner: 50% dari batas minimum.
   // Jika criticalThreshold tersedia dan lebih dari 0, gunakan nilai Firestore.
   double _batasKritis(Map<String, dynamic> item) {
@@ -1532,10 +1567,42 @@ class _BahanAdminState extends State<BahanAdmin> {
           const SizedBox(height: 9),
 
           // INFORMASI HARGA, NILAI STOK, DAN WAKTU PEMBARUAN (seperti Owner)
-          Builder(
-            builder: (context) {
-              final hargaPerSatuan = (item['harga'] as num?) ?? 0;
-              final nilaiStok = hargaPerSatuan * stok;
+       Builder(
+  builder: (context) {
+    final hargaPerSatuan = (item['harga'] as num?) ?? 0;
+    final satuanNormal = satuan.trim().toLowerCase();
+
+              // Harga Gram dihitung berdasarkan satuan harga per 250 Gram.
+              final nilaiStok = satuanNormal == 'gram'
+                  ? (stok / 250) * hargaPerSatuan
+                  : stok * hargaPerSatuan;
+
+
+              switch (satuanNormal) {
+                case 'gram':
+                  break;
+                case 'kg':
+                  break;
+                case 'liter':
+                  break;
+                case 'ml':
+                  break;
+                case 'botol':
+                  break;
+                case 'pcs':
+                  break;
+                case 'box':
+                  break;
+                case 'pack':
+                  break;
+                case 'sachet':
+                  break;
+                case 'kotak':
+                  break;
+                case 'karton':
+                  break;
+                default:
+              }
 
               return Container(
                 width: double.infinity,
@@ -1559,10 +1626,13 @@ class _BahanAdminState extends State<BahanAdmin> {
                                 children: [
                                   const Icon(Icons.sell_outlined, size: 13, color: muted),
                                   const SizedBox(width: 5),
-                                  const Text(
-                                    'Harga per Roll',
-                                    style: TextStyle(color: muted, fontSize: 9),
-                                  ),
+                                 Text(
+                                _labelHargaBahan(satuan),
+                                style: const TextStyle(
+                                  color: muted,
+                                  fontSize: 9,
+                                ),
+                              ),
                                 ],
                               ),
                               const SizedBox(height: 3),
