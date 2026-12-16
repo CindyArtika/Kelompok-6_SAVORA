@@ -52,8 +52,11 @@ class _NotificationAdminState extends State<NotificationAdmin> {
         await StockFirestoreService.markAdminNotificationAsRead(doc.id);
       }
       if (!mounted) return;
+      final notificationType = (doc.data()['type'] ?? '').toString();
       Navigator.pop(context);
-      widget.onNavigate?.call(3);
+      // Waste membuka halaman Laporan Waste dari dashboard, bukan tab navbar.
+      // Notifikasi lain tetap menggunakan tujuan lama (Pengadaan).
+      widget.onNavigate?.call(notificationType == 'waste' ? 5 : 3);
     } catch (e) {
       _showMessage('Gagal membuka notifikasi: $e');
     }

@@ -195,11 +195,17 @@ class _BahanAdminState extends State<BahanAdmin> {
   }
 
   Future<void> _showBahanForm({
+    NavigatorState? navigator,
     Map<String, dynamic>? item,
     int? index,
   }) async {
-    final result = await Navigator.push<Map<String, dynamic>>(
-      context,
+    // Navigator ditangkap saat widget masih aktif agar tidak perlu
+    // mengakses State.context setelah PopupMenuButton ditutup.
+    final activeNavigator = navigator ??
+        (mounted ? Navigator.of(context) : null);
+    if (activeNavigator == null) return;
+
+    final result = await activeNavigator.push<Map<String, dynamic>>(
       MaterialPageRoute(
         builder: (_) => FormBahanPage(item: item),
       ),
@@ -466,83 +472,88 @@ class _BahanAdminState extends State<BahanAdmin> {
   }
     @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: background,
-
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 105),
-          children: [
-            _buildHero(),
-
-            const SizedBox(height: 8),
-
-            _buildSummary(),
-
-            const SizedBox(height: 18),
-
-            if (!_sedangMemuat && _bahanPerluPerhatian.isNotEmpty)
-              _buildAttentionSection(),
-
-            const SizedBox(height: 12),
-
-            _buildListHeading(),
-
-            const SizedBox(height: 11),
-
-            _buildSearch(),
-
-            const SizedBox(height: 10),
-
-            _buildFilters(),
-
-            const SizedBox(height: 13),
-
-            if (_sedangMemuat)
-              const Padding(
-                padding: EdgeInsets.all(30),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: primary,
-                  ),
-                ),
-              )
-            else if (_filteredBahan.isEmpty)
-              _buildEmptyState()
-            else
-              ..._filteredBahan.map((item) {
-                final index = _bahan.indexOf(item);
-
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 13),
-                  child: _buildBahanCard(item, index),
-                );
-              }),
-          ],
-        ),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: primary,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
       ),
-
-      // Tombol Tambah Bahan tetap di bagian bawah.
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _showBahanForm(),
-        backgroundColor: primary,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        icon: const Icon(
-          Icons.add_rounded,
-          size: 22,
+      child: Scaffold(
+        backgroundColor: background,
+        body: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              // Konten halaman Bahan; header tetap disediakan AdminHome.
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(0, 0, 0, 105),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        children: [
+                          _buildHero(),
+                          const SizedBox(height: 8),
+                          _buildSummary(),
+                          const SizedBox(height: 18),
+                          if (!_sedangMemuat && _bahanPerluPerhatian.isNotEmpty)
+                            _buildAttentionSection(),
+                          const SizedBox(height: 12),
+                          _buildListHeading(),
+                          const SizedBox(height: 11),
+                          _buildSearch(),
+                          const SizedBox(height: 10),
+                          _buildFilters(),
+                          const SizedBox(height: 13),
+                          if (_sedangMemuat)
+                            const Padding(
+                              padding: EdgeInsets.all(30),
+                              child: Center(
+                                child: CircularProgressIndicator(color: primary),
+                              ),
+                            )
+                          else if (_filteredBahan.isEmpty)
+                            _buildEmptyState()
+                          else
+                            ..._filteredBahan.map((item) {
+                              final index = _bahan.indexOf(item);
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 13),
+                                child: _buildBahanCard(item, index),
+                              );
+                            }),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        label: const Text(
-          'Tambah Bahan',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontSize: 13,
+        // Tombol Tambah Bahan tetap di bagian bawah.
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () {
+            if (!mounted) return;
+            final navigator = Navigator.of(context);
+            _showBahanForm(navigator: navigator);
+          },
+          backgroundColor: primary,
+          foregroundColor: Colors.white,
+          elevation: 4,
+          icon: const Icon(Icons.add_rounded, size: 22),
+          label: const Text(
+            'Tambah Bahan',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
           ),
         ),
       ),
     );
   }
+
+  // Header utama Admin, termasuk area status bar (jam, sinyal, Wi-Fi, baterai).
+
 
   // HEADER BAHAN
     Widget _buildHero() {
@@ -859,8 +870,12 @@ class _BahanAdminState extends State<BahanAdmin> {
                     MaterialPageRoute(
                       builder: (_) => _SemuaBahanPerhatianAdminPage(
                         bahan: semua,
-                        itemBuilder: (item) =>
-                            _buildBahanCard(item, _bahan.indexOf(item)),
+                        itemBuilder: (cardContext, item) =>
+                            _buildBahanCard(
+                              item,
+                              _bahan.indexOf(item),
+                              cardContext: cardContext,
+                            ),
                       ),
                     ),
                   );
@@ -1250,8 +1265,11 @@ class _BahanAdminState extends State<BahanAdmin> {
     // CARD SETIAP BAHAN
   Widget _buildBahanCard(
     Map<String, dynamic> item,
-    int index,
-  ) {
+    int index, {
+    BuildContext? cardContext,
+  }) {
+    // Gunakan context dari halaman yang benar-benar menampilkan card.
+    final navigator = Navigator.of(cardContext ?? context);
     final stok = (item['stok'] as num).toDouble();
     final minimum = (item['minimum'] as num).toDouble();
 
@@ -1454,6 +1472,7 @@ class _BahanAdminState extends State<BahanAdmin> {
                 onSelected: (value) {
                   if (value == 'edit') {
                     _showBahanForm(
+                      navigator: navigator,
                       item: item,
                       index: index,
                     );
@@ -2619,7 +2638,7 @@ class _SemuaBahanPerhatianAdminPage extends StatefulWidget {
   });
 
   final List<Map<String, dynamic>> bahan;
-  final Widget Function(Map<String, dynamic>) itemBuilder;
+  final Widget Function(BuildContext, Map<String, dynamic>) itemBuilder;
 
   @override
   State<_SemuaBahanPerhatianAdminPage> createState() =>
@@ -2737,7 +2756,7 @@ class _SemuaBahanPerhatianAdminPageState
                     separatorBuilder: (_, _) =>
                         const SizedBox(height: 12),
                     itemBuilder: (context, index) =>
-                        widget.itemBuilder(filtered[index]),
+                        widget.itemBuilder(context, filtered[index]),
                   ),
           ),
         ],

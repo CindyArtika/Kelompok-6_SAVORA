@@ -1,4 +1,3 @@
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
@@ -41,15 +40,11 @@ class FirestoreService {
   // DATA BAHAN SAVORA
   // =========================
 
-  // Mengambil data dari koleksi stok_bahan
   Stream<QuerySnapshot<Map<String, dynamic>>> streamBahan() {
     return _db.collection('stok_bahan').snapshots();
   }
 
-  // Mengubah format data database ke format tampilan lama
-  Map<String, dynamic> konversiDataBahan(
-    Map<String, dynamic> data,
-  ) {
+  Map<String, dynamic> konversiDataBahan(Map<String, dynamic> data) {
     return {
       ...data,
       'nama': data['name'] ?? '',
@@ -64,10 +59,7 @@ class FirestoreService {
     };
   }
 
-  // Mengubah format tampilan ke format database
-  Map<String, dynamic> konversiKeFirestore(
-    Map<String, dynamic> data,
-  ) {
+  Map<String, dynamic> konversiKeFirestore(Map<String, dynamic> data) {
     final Map<String, dynamic> hasil = {
       'name': data['nama'] ?? data['name'] ?? '',
       'category': data['kategoriUtama'] ??
@@ -77,10 +69,10 @@ class FirestoreService {
       'stockQty': data['stok'] ?? data['stockQty'] ?? 0,
       'unit': data['satuan'] ?? data['unit'] ?? '',
       'image': data['gambar'] ?? data['image'] ?? '',
-      'pricePerUnit': data['harga'] ?? data['pricePerUnit'] ?? data['price'] ?? 0,
+      'pricePerUnit':
+          data['harga'] ?? data['pricePerUnit'] ?? data['price'] ?? 0,
     };
 
-    // Hitung batas kritis jika batas minimum tersedia.
     final minimum = data['minimum'] ?? data['minimumThreshold'];
 
     if (minimum != null) {
@@ -88,7 +80,6 @@ class FirestoreService {
       hasil['criticalThreshold'] = (minimum as num) * 0.5;
     }
 
-    // Pertahankan nilai color jika memang dikirim.
     if (data.containsKey('color')) {
       hasil['color'] = data['color'];
     }
@@ -96,19 +87,15 @@ class FirestoreService {
     return hasil;
   }
 
-  
-  // Menambahkan bahan baru
   Future<String> tambahBahan(Map<String, dynamic> data) async {
     try {
       final dataFirestore = konversiKeFirestore(data);
-
       final nama = (dataFirestore['name'] ?? '').toString().trim();
 
       if (nama.isEmpty) {
         throw Exception('Nama bahan tidak boleh kosong.');
       }
 
-      // Membuat ID berdasarkan nama bahan.
       final id = nama
           .toLowerCase()
           .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
@@ -118,10 +105,7 @@ class FirestoreService {
         throw Exception('Nama bahan tidak valid untuk Document ID.');
       }
 
-      // Mengakses koleksi stok_bahan.
       final collection = _db.collection('stok_bahan');
-
-      // Memeriksa nama bahan di seluruh dokumen lama.
       final snapshot = await collection.get();
 
       final namaSudahAda = snapshot.docs.any((doc) {
@@ -129,17 +113,13 @@ class FirestoreService {
             .toString()
             .trim()
             .toLowerCase();
-
         return namaLama == nama.toLowerCase();
       });
 
       if (namaSudahAda) {
-        throw Exception(
-          'Bahan "$nama" sudah tersedia di Firestore.',
-        );
+        throw Exception('Bahan "$nama" sudah tersedia di Firestore.');
       }
 
-      // Memeriksa apakah ID sudah digunakan.
       final docRef = collection.doc(id);
       final existingDoc = await docRef.get();
 
@@ -149,7 +129,6 @@ class FirestoreService {
         );
       }
 
-      // Menyimpan bahan baru.
       await docRef.set({
         ...dataFirestore,
         'createdAt': FieldValue.serverTimestamp(),
@@ -159,7 +138,6 @@ class FirestoreService {
       debugPrint('BAHAN BERHASIL DISIMPAN');
       debugPrint('DOCUMENT ID: $id');
       debugPrint('NAMA BAHAN: $nama');
-
       return id;
     } catch (e, stackTrace) {
       debugPrint('GAGAL MENAMBAH BAHAN: $e');
@@ -168,7 +146,6 @@ class FirestoreService {
     }
   }
 
-  // Menambahkan stok ke bahan yang sudah terdaftar
   Future<void> tambahStokBahan({
     required String id,
     required double jumlah,
@@ -183,7 +160,6 @@ class FirestoreService {
 
     await _db.runTransaction((transaction) async {
       final snapshot = await transaction.get(docRef);
-
       if (!snapshot.exists) {
         throw Exception('Data bahan tidak ditemukan.');
       }
@@ -193,13 +169,11 @@ class FirestoreService {
       final stokBaru = stokLama + jumlah;
       final satuan = data['unit']?.toString() ?? '';
 
-      // Perbarui jumlah stok
       transaction.update(docRef, {
         'stockQty': stokBaru,
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
-      // Simpan riwayat penambahan stok
       transaction.set(riwayatRef, {
         'type': 'masuk',
         'quantity': jumlah,
@@ -212,17 +186,122 @@ class FirestoreService {
     });
   }
 
-  Future<void> updateBahan(
-    String id,
-    Map<String, dynamic> data,
-  ) async {
+  // Opname: stok disesuaikan dengan hasil hitung fisik setelah Admin konfirmasi.
+  // quantityPhysical adalah jumlah fisik yang benar-benar dihitung.
+  Future<void> catatOpname({
+    required String id,
+    required double quantityPhysical,
+    required String performedBy,
+    String? performedByUid,
+    String? catatan,
+  }) async {
+    if (quantityPhysical < 0) {
+      throw Exception('Jumlah stok fisik tidak boleh negatif.');
+    }
+    if (performedBy.trim().isEmpty) {
+      throw Exception('Nama Admin yang melakukan opname wajib diisi.');
+    }
+
+    final docRef = _db.collection('stok_bahan').doc(id);
+    final riwayatRef = docRef.collection('riwayat_stok').doc();
+
+    await _db.runTransaction((transaction) async {
+      final snapshot = await transaction.get(docRef);
+      if (!snapshot.exists) {
+        throw Exception('Data bahan tidak ditemukan.');
+      }
+
+      final data = snapshot.data()!;
+      final stokSistem = (data['stockQty'] as num?)?.toDouble() ?? 0;
+      final selisih = quantityPhysical - stokSistem;
+      final satuan = data['unit']?.toString() ?? '';
+
+      transaction.update(docRef, {
+        'stockQty': quantityPhysical,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      transaction.set(riwayatRef, {
+        'type': 'opname',
+        'quantity': quantityPhysical,
+        'difference': selisih,
+        'stockBefore': stokSistem,
+        'stockAfter': quantityPhysical,
+        'unit': satuan,
+        'note': catatan ?? '',
+        'performedBy': performedBy.trim(),
+        'performedByUid': performedByUid ?? '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  // Waste: stok dikurangi sesuai jumlah bahan yang benar-benar terbuang.
+  Future<void> catatWaste({
+    required String id,
+    required double quantity,
+    required String reason,
+    required String performedBy,
+    String? performedByUid,
+    String? catatan,
+  }) async {
+    if (quantity <= 0) {
+      throw Exception('Jumlah waste harus lebih dari 0.');
+    }
+    if (reason.trim().isEmpty) {
+      throw Exception('Alasan waste wajib dipilih.');
+    }
+    if (performedBy.trim().isEmpty) {
+      throw Exception('Nama Admin yang mencatat waste wajib diisi.');
+    }
+
+    final docRef = _db.collection('stok_bahan').doc(id);
+    final riwayatRef = docRef.collection('riwayat_stok').doc();
+
+    await _db.runTransaction((transaction) async {
+      final snapshot = await transaction.get(docRef);
+      if (!snapshot.exists) {
+        throw Exception('Data bahan tidak ditemukan.');
+      }
+
+      final data = snapshot.data()!;
+      final stokLama = (data['stockQty'] as num?)?.toDouble() ?? 0;
+      if (quantity > stokLama) {
+        throw Exception(
+          'Jumlah waste melebihi stok tersedia (${stokLama.toStringAsFixed(2)}).',
+        );
+      }
+
+      final stokBaru = stokLama - quantity;
+      final satuan = data['unit']?.toString() ?? '';
+
+      transaction.update(docRef, {
+        'stockQty': stokBaru,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      transaction.set(riwayatRef, {
+        'type': 'waste',
+        'quantity': quantity,
+        'reason': reason.trim(),
+        'stockBefore': stokLama,
+        'stockAfter': stokBaru,
+        'unit': satuan,
+        'note': catatan ?? '',
+        'performedBy': performedBy.trim(),
+        'performedByUid': performedByUid ?? '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> updateBahan(String id, Map<String, dynamic> data) async {
     await _db.collection('stok_bahan').doc(id).update({
       ...konversiKeFirestore(data),
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }
 
-  // Menghapus bahan
   Future<void> hapusBahan(String id) async {
     await _db.collection('stok_bahan').doc(id).delete();
   }
