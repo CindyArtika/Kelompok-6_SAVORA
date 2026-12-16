@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:tubes_pemmob/services/stock_firestore_service.dart';
 
 class PengadaanAdmin extends StatefulWidget {
@@ -11,7 +12,7 @@ class PengadaanAdmin extends StatefulWidget {
 }
 
 class _PengadaanAdminState extends State<PengadaanAdmin> {
-  static const Color primary = Color(0xFF174635);
+  static const Color primary = Color(0xFF143C2D);
   static const Color background = Color(0xFFF5FBF8);
   static const Color muted = Color(0xFF829188);
 
@@ -160,8 +161,19 @@ class _PengadaanAdminState extends State<PengadaanAdmin> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: background,
-      body: SafeArea(
-        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: const SystemUiOverlayStyle(
+          statusBarColor: primary,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
+        ),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              _adminHeader(),
+              Expanded(
+                child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: StockFirestoreService.watchAllStockRequests(),
           builder: (context, snapshot) {
             if (snapshot.hasError) {
@@ -433,7 +445,82 @@ class _PengadaanAdminState extends State<PengadaanAdmin> {
               ],
             );
           },
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _adminHeader() {
+    return Container(
+      width: double.infinity,
+      color: primary,
+      padding: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.of(context).padding.top + 10,
+        16,
+        14,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(17),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                'assets/images/Logo_savora.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.store_rounded,
+                  size: 29,
+                  color: primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 13),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'SAVORA',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.circle, color: Color(0xFFACD684), size: 8),
+                    SizedBox(width: 6),
+                    Text(
+                      'Admin Pengadaan',
+                      style: TextStyle(
+                        color: Color(0xFFDCE9DF),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

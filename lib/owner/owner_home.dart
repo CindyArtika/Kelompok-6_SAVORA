@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tubes_pemmob/widgets/savora_loading.dart';
 import 'package:tubes_pemmob/owner/notification_owner.dart';
 import 'package:tubes_pemmob/owner/profile_owner.dart';
@@ -6,6 +8,7 @@ import 'package:tubes_pemmob/owner/bahan_owner.dart';
 import 'package:tubes_pemmob/owner/persetujuan_owner.dart';
 import 'package:tubes_pemmob/owner/dashboard_owner.dart';
 import 'package:tubes_pemmob/owner/laporan_owner.dart';
+import 'package:tubes_pemmob/owner/pengaturan_owner.dart';
 
 class OwnerHome extends StatefulWidget {
   const OwnerHome({super.key});
@@ -17,7 +20,6 @@ class OwnerHome extends StatefulWidget {
 class _OwnerHomeState extends State<OwnerHome> {
   static const Color primary = Color(0xFF143C2D);
   static const Color background = Color(0xFFF4F8F5);
-  static const Color textColor = Color(0xFF17212D);
   static const Color muted = Color(0xFF758078);
 
 
@@ -73,17 +75,35 @@ class _OwnerHomeState extends State<OwnerHome> {
       );
     }
 
-    // Tombol Back perangkat mengikuti perilaku normal Android.
-    return Scaffold(
-      backgroundColor: background,
-      body: SafeArea(
-        child: _selectedIndex == 0
-            ? _buildDashboard()
-            : _selectedIndex == 3
-                ? const BahanOwnerPage()
-                : _buildOtherPage(),
+    // Status bar mengikuti pola Kasir: latar hijau tua dengan ikon putih.
+    // Area status bar dipisahkan agar header tidak tertimpa status bar.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: primary,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      child: Scaffold(
+        backgroundColor: background,
+        body: Column(
+          children: [
+            Container(
+              height: MediaQuery.of(context).padding.top,
+              color: primary,
+            ),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                bottom: false,
+                child: _selectedIndex == 0
+                    ? _buildDashboard()
+                    : _buildOtherPage(),
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: _buildBottomNavigation(),
+      ),
     );
   }
 
@@ -92,7 +112,12 @@ class _OwnerHomeState extends State<OwnerHome> {
   // Isi beranda (data Firestore) ada di owner_dashboard.dart.
   Widget _buildDashboard() {
     return OwnerDashboardContent(
-      header: _buildHeader(),
+      // Header dashboard harus memakai latar hijau seperti halaman lain.
+      header: Container(
+        width: double.infinity,
+        color: primary,
+        child: _buildHeader(),
+      ),
       onChangeTab: _changeTab,
     );
   }
@@ -100,73 +125,79 @@ class _OwnerHomeState extends State<OwnerHome> {
   // ================= HEADER =================
 
   Widget _buildHeader() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(0, 10, 0, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.08),
-            blurRadius: 14,
-            offset: const Offset(0, 3),
-          ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        20,
+        10,
+        16,
+        4,
       ),
       child: Row(
         children: [
           Container(
-            width: 58,
-            height: 58,
+            width: 52,
+            height: 52,
+            padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(
-              color: const Color(0xFFDCEBD5),
-              borderRadius: BorderRadius.circular(18),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(17),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(12),
               child: Image.asset(
                 'assets/images/Logo_savora.png',
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) {
-                  return const Icon(Icons.store, size: 30, color: primary);
+                  return const Icon(
+                    Icons.store_rounded,
+                    size: 29,
+                    color: primary,
+                  );
                 },
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 13),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'SAVORA Owner',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  'SAVORA',
                   style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: textColor,
+                    color: Colors.white,
+                    fontSize: 18,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF78B77A),
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+                    const Icon(Icons.circle, color: Color(0xFFACD684), size: 8),
                     const SizedBox(width: 6),
-                    const Text(
-                      'Outlet Buka',
-                      style: TextStyle(
-                        color: primary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance
+                          .collection('pengaturan_outlet')
+                          .doc('status_operasional')
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        final isOpen =
+                            snapshot.data?.data()?['isOpen'] as bool? ?? true;
+                        return Flexible(
+                          child: Text(
+                            'Owner  •  ${isOpen ? 'Outlet Buka' : 'Outlet Tutup'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFFDCE9DF),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -206,7 +237,7 @@ class _OwnerHomeState extends State<OwnerHome> {
             },
             child: const CircleAvatar(
               radius: 22,
-              backgroundColor: Color(0xFFDCE8DF),
+              backgroundColor: Color(0xFFACD684),
               child: CircleAvatar(
                 radius: 19,
                 backgroundColor: Colors.white,
@@ -225,11 +256,11 @@ class _OwnerHomeState extends State<OwnerHome> {
         Container(
           width: 44,
           height: 44,
-          decoration: const BoxDecoration(
-            color: Color(0xFFEAF0EC),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, color: primary, size: 25),
+          child: Icon(icon, color: Colors.white, size: 25),
         ),
         if (showDot)
           Positioned(
@@ -251,63 +282,63 @@ class _OwnerHomeState extends State<OwnerHome> {
   // ================= HALAMAN LAIN =================
 
   Widget _buildOtherPage() {
-    // Halaman Persetujuan dikerjakan di branch feat-pengadaan.
-    if (_selectedIndex == 1) {
-      return const PersetujuanOwner();
-    }
+    // Setiap halaman selain Beranda memakai header Owner yang sama.
+    // Konten halaman berada di bawah header, seperti pola TransaksiKasirPage.
+    final Widget page;
 
-    // Laporan Keuangan (hanya baca). Header tetap ditampilkan seperti Beranda.
-    if (_selectedIndex == 2) {
-      return Column(
-        children: [
-          _buildHeader(),
-          const Expanded(child: LaporanOwner()),
-        ],
+    if (_selectedIndex == 1) {
+      page = const PersetujuanOwner();
+    } else if (_selectedIndex == 2) {
+      page = const LaporanOwner();
+    } else if (_selectedIndex == 3) {
+      page = const BahanOwnerPage();
+    } else if (_selectedIndex == 4) {
+      page = const PengaturanOwnerPage();
+    } else {
+      page = Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 90,
+              height: 90,
+              decoration: BoxDecoration(
+                color: Colors.lightGreen,
+                borderRadius: BorderRadius.circular(26),
+              ),
+              child: Icon(
+                _menuIcons[_selectedIndex],
+                size: 45,
+                color: primary,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text(
+              _menuNames[_selectedIndex],
+              style: const TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.w800,
+                color: primary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Halaman ini akan kita buat berikutnya.',
+              style: TextStyle(fontSize: 14, color: muted),
+            ),
+          ],
+        ),
       );
     }
 
     return Column(
       children: [
-        if (_selectedIndex != 3) _buildHeader(),
-
-        Expanded(
-          child: _selectedIndex == 3
-              ? const BahanOwnerPage()
-              : Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 90,
-                        height: 90,
-                        decoration: BoxDecoration(
-                          color: Colors.lightGreen,
-                          borderRadius: BorderRadius.circular(26),
-                        ),
-                        child: Icon(
-                          _menuIcons[_selectedIndex],
-                          size: 45,
-                          color: primary,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        _menuNames[_selectedIndex],
-                        style: const TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w800,
-                          color: primary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Halaman ini akan kita buat berikutnya.',
-                        style: TextStyle(fontSize: 14, color: muted),
-                      ),
-                    ],
-                  ),
-                ),
+        Container(
+          width: double.infinity,
+          color: primary,
+          child: _buildHeader(),
         ),
+        Expanded(child: page),
       ],
     );
   }

@@ -5,18 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:tubes_pemmob/owner/laporan_export.dart';
 import 'package:tubes_pemmob/services/stock_firestore_service.dart';
 
-// Laporan Keuangan (Owner) - hanya baca.
-//
-// Sumber data: koleksi `financial_transactions`
-//   type ('income'/'expense'), amount, category, description, date,
-//   paymentMethod / source / orderId (dari Kasir), gambar (lampiran Admin).
-//
-// Berbeda dengan halaman Laba & Rugi milik Admin (tempat mencatat dan
-// mengedit), halaman ini untuk membaca: perbandingan dengan periode
-// sebelumnya, porsi pengeluaran per kategori, sumber pendapatan, dan
-// rincian transaksi tanpa tombol ubah/hapus.
-
-// ================= HELPER =================
 
 double _d(dynamic value) {
   if (value is num) return value.toDouble();

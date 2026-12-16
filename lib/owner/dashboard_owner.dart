@@ -3,20 +3,10 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:tubes_pemmob/owner/activity_owner.dart';
+import 'package:tubes_pemmob/owner/waste_ringkasan_owner.dart';
 import 'package:tubes_pemmob/services/menu_firestore_service.dart';
 import 'package:tubes_pemmob/services/stock_firestore_service.dart';
 
-// Isi Beranda Owner. Seluruh angka dibaca dari Firestore:
-// - stok_bahan             -> total bahan, stok kritis
-// - pengajuan_stok_bahan   -> pengajuan yang menunggu persetujuan Owner
-// - financial_transactions -> ringkasan keuangan dan grafik 7 hari
-//
-// Header (ikon notifikasi/profil) tetap dibuat oleh OwnerHome dan dikirim
-// lewat parameter [header]. Tiap sumber data punya status error sendiri,
-// sehingga satu koleksi gagal dibaca tidak merusak bagian lain.
-
-// Status yang menandai pengajuan menunggu keputusan Owner. Nilai ini
-// mengikuti rules Firestore dan harus sama dengan yang ditulis halaman Admin.
 const String _statusMenungguOwner = 'Menunggu Persetujuan Owner';
 
 // ================= HELPER =================
@@ -266,6 +256,8 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
         debugPrint('Dashboard Owner - gagal membaca menu: $e');
       },
     );
+
+
   }
 
   // ---------- turunan data ----------
@@ -373,21 +365,29 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
     final finance = _finance();
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Header tetap di atas dan tidak ikut bergulir.
         widget.header,
         Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            physics: const BouncingScrollPhysics(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildGreeting(),
-                const SizedBox(height: 18),
+                _buildDashboardHero(finance),
+                Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 _buildSummary(finance),
                 const SizedBox(height: 18),
                 _buildPending(),
                 const SizedBox(height: 18),
                 _buildFinanceCard(finance),
+                const SizedBox(height: 18),
+                _buildWasteShortcut(),
                 const SizedBox(height: 18),
                 _buildFinanceChart(finance),
                 const SizedBox(height: 18),
@@ -426,8 +426,147 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
               ],
             ),
           ),
+              ],
+            ),
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _buildDashboardHero(_Finance? finance) {
+    const radius = BorderRadius.vertical(bottom: Radius.circular(34));
+
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: primary,
+        borderRadius: radius,
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          children: [
+            Positioned(
+              right: -70,
+              top: -60,
+              child: _heroDecorCircle(210, 0.06),
+            ),
+            Positioned(
+              left: -60,
+              bottom: -90,
+              child: _heroDecorCircle(190, 0.05),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 0, 0, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _buildGreeting(),
+                  ),
+                  const SizedBox(height: 14),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: _buildOwnerRevenuePanel(finance),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _heroDecorCircle(double size, double alpha) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: alpha),
+      ),
+    );
+  }
+
+  Widget _buildOwnerRevenuePanel(_Finance? finance) {
+    final hasError = _financeError != null;
+    final value = hasError
+        ? 'Data tidak tersedia'
+        : finance == null
+            ? 'Memuat...'
+            : _rupiah(finance.todayIncome);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(15, 12, 15, 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 33,
+                height: 33,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFACD684),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.payments_outlined,
+                  color: primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'Pendapatan Hari Ini',
+                  style: TextStyle(
+                    color: Color(0xFFDCE9DF),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.trending_up_rounded,
+                color: Color(0xFFACD684),
+                size: 19,
+              ),
+            ],
+          ),
+          const SizedBox(height: 9),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: hasError ? const Color(0xFFFFC7BC) : Colors.white,
+              fontSize: finance == null || hasError ? 18 : 25,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.5,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Total transaksi pendapatan yang tercatat hari ini',
+            style: TextStyle(
+              color: Color(0xFFDCE9DF),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -496,82 +635,59 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
   // ---------- greeting ----------
 
   Widget _buildGreeting() {
-    return SizedBox(
-      height: 205,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            right: -18,
-            top: 8,
-            width: 205,
-            height: 190,
-            child: Container(
-              decoration: const BoxDecoration(
-                color: Color(0xFFDDEEDD),
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(100),
-                  bottomLeft: Radius.circular(100),
-                  topRight: Radius.circular(75),
-                  bottomRight: Radius.circular(75),
+    final now = DateTime.now();
+    final dateLabel = '${now.day}/${now.month}/${now.year}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'SAVORA OWNER DASHBOARD',
+          style: TextStyle(
+            color: Color(0xFFACD684),
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.3,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Halo, Owner! 👋',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 25,
+            height: 1.08,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Row(
+          children: [
+            const Icon(
+              Icons.calendar_today_rounded,
+              color: Color(0xFFACD684),
+              size: 12,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                'Pemilik Outlet  •  $dateLabel',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFFDCE9DF),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
-          ),
-          Positioned(
-            right: -12,
-            top: 8,
-            width: 205,
-            height: 190,
-            child: Image.asset(
-              'assets/images/coffee_header.png',
-              fit: BoxFit.contain,
-              alignment: Alignment.centerRight,
-              errorBuilder: (context, error, stackTrace) {
-                return const Icon(Icons.coffee, size: 115, color: primary);
-              },
-            ),
-          ),
-          const Positioned(
-            left: 0,
-            top: 35,
-            right: 105,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Selamat datang,',
-                  style: TextStyle(
-                    color: Color(0xFF506D5F),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: 7),
-                Text(
-                  'Owner SAVORA',
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w800,
-                    color: primary,
-                    letterSpacing: -0.7,
-                  ),
-                ),
-                SizedBox(height: 9),
-                Text(
-                  'Pantau stok dan kelola\npengadaan bahan dengan mudah.',
-                  style: TextStyle(fontSize: 12, color: muted, height: 1.5),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
-
-  // ---------- ringkasan hari ini ----------
 
   Widget _buildSummary(_Finance? f) {
     final stocks = _stocks;
@@ -997,6 +1113,97 @@ class _OwnerDashboardContentState extends State<OwnerDashboardContent> {
           const SizedBox(height: 18),
           body,
         ],
+      ),
+    );
+  }
+
+  // ---------- pintasan halaman ringkasan Waste ----------
+
+  Widget _buildWasteShortcut() {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const WasteRingkasanOwnerPage(),
+            ),
+          );
+        },
+        child: Ink(
+          width: double.infinity,
+          padding: const EdgeInsets.all(17),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            boxShadow: [
+              BoxShadow(
+                color: primary.withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
+              ),
+            ],
+            border: Border.all(color: const Color(0xFFEAF0EB)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF3EC),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.recycling_rounded,
+                  color: primary,
+                  size: 27,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Ringkasan Waste',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      'Lihat total kerugian dan dampak biaya bahan yang terbuang.',
+                      style: TextStyle(
+                        color: muted,
+                        fontSize: 11,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F7F4),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  color: primary,
+                  size: 14,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

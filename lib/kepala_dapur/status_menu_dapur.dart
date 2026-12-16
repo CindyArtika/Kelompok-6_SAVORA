@@ -115,78 +115,28 @@ Future<void> _runSubcategoryMigration() async {
           return data.map((key, value) => MapEntry(key, value?.toString() ?? ''));
         }).toList();
         final filteredMenus = _filteredMenus;
-        return Column(
-      children: [
-        _pageHeader(),
-        Expanded(
-          child: Container(
-            color: background,
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
-              children: [
-                _buildSearchField(),
-                const SizedBox(height: 18),
-                _buildSummary(),
-                const SizedBox(height: 22),
-                _buildFilters(),
-                const SizedBox(height: 16),
-                const SizedBox(height: 16),
-                if (filteredMenus.isEmpty)
-                  _buildEmptyState()
-                else
-                  ...filteredMenus.map(_menuCard),
-              ],
-            ),
+        return Container(
+          color: background,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
+            children: [
+              _buildSearchField(),
+              const SizedBox(height: 18),
+              _buildSummary(),
+              const SizedBox(height: 22),
+              _buildFilters(),
+              const SizedBox(height: 16),
+              if (filteredMenus.isEmpty)
+                _buildEmptyState()
+              else
+                ...filteredMenus.map(_menuCard),
+            ],
           ),
-        ),
-      ],
         );
       },
     );
   }
 
-  Widget _pageHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Status Menu',
-                  style: TextStyle(
-                    color: primary,
-                    fontSize: 23,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 5),
-                Text(
-                  'Pantau ketersediaan seluruh menu SAVORA.',
-                  style: TextStyle(color: muted, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: const Color(0xFFE5F0E3),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: const Icon(
-              Icons.local_cafe_rounded,
-              color: primary,
-              size: 24,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildSearchField() {
     return Container(
@@ -851,16 +801,28 @@ void _showMenuDetail(Map<String, String> menu) {
     // 2. Simpan notifikasi secara terpisah agar kegagalan notifikasi
     // tidak membuat status menu dianggap gagal.
     try {
+      final message = newStatus == 'Habis'
+          ? '$menuName sedang habis dan tidak tersedia untuk dipesan.'
+          : '$menuName sudah tersedia dan dapat dipesan kembali.';
+
       await FirebaseFirestore.instance.collection('notifikasi_kasir').add({
+        // Field utama yang dibaca oleh header dan halaman Notifikasi Kasir.
+        'recipientRole': 'kasir',
+        'type': 'menu_status_changed',
+        'title': 'Perubahan Ketersediaan Menu',
+        'menuName': menuName,
+        'status': newStatus,
+        'message': message,
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+
+        // Field lama tetap disimpan agar tidak memutus pemakaian lama,
+        // jika masih ada bagian aplikasi yang membacanya.
         'judul': 'Perubahan Ketersediaan Menu',
         'namaMenu': menuName,
-        'status': newStatus,
-        'pesan': newStatus == 'Habis'
-            ? '$menuName sedang habis dan tidak tersedia untuk dipesan.'
-            : '$menuName sudah tersedia dan dapat dipesan kembali.',
+        'pesan': message,
         'targetRole': 'kasir',
         'dibaca': false,
-        'createdAt': FieldValue.serverTimestamp(),
       });
 
       if (!mounted) return;

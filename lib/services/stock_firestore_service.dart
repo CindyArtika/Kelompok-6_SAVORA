@@ -103,6 +103,171 @@ class StockFirestoreService {
     });
   }
 
+  // Mencatat waste dan mengurangi stok dalam satu transaksi Firestore.
+  // Riwayat dan perubahan stok tersimpan bersama sehingga tidak terjadi
+  // pengurangan stok berulang dari satu kali pencatatan.
+  static Future<void> recordWaste({
+    required String stockId,
+    required double quantity,
+    required String reason,
+    String note = '',
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw StateError('Sesi pengguna tidak ditemukan. Silakan login ulang.');
+    }
+    if (quantity <= 0) {
+      throw ArgumentError('Jumlah waste harus lebih dari 0.');
+    }
+    if (reason.trim().isEmpty) {
+      throw ArgumentError('Pilih alasan waste terlebih dahulu.');
+    }
+
+    final userRef = _db.collection('users').doc(user.uid);
+    final stockRef = _db.collection(collectionName).doc(stockId);
+    final historyRef = stockRef.collection('riwayat_stok').doc();
+    final notificationRef =
+        _db.collection(adminNotificationCollection).doc();
+
+    await _db.runTransaction((transaction) async {
+      // Semua pembacaan dilakukan sebelum penulisan transaksi.
+      final userSnapshot = await transaction.get(userRef);
+      final stockSnapshot = await transaction.get(stockRef);
+
+      if (!userSnapshot.exists) {
+        throw StateError('Data pengguna tidak ditemukan.');
+      }
+      final userData = userSnapshot.data() ?? <String, dynamic>{};
+      if ((userData['role'] ?? '').toString() != 'kepala_dapur') {
+        throw StateError('Hanya Kepala Dapur yang dapat mencatat waste.');
+      }
+      if (!stockSnapshot.exists) {
+        throw StateError('Data bahan tidak ditemukan.');
+      }
+
+      final stockData = stockSnapshot.data() ?? <String, dynamic>{};
+      final stockBefore = _asDouble(stockData['stockQty']);
+      if (quantity > stockBefore) {
+        throw StateError(
+          'Jumlah waste melebihi stok tersedia (${_formatNumber(stockBefore)} ${stockData['unit'] ?? 'Pcs'}).',
+        );
+      }
+
+      final stockAfter = stockBefore - quantity;
+      final stockName = (stockData['name'] ?? 'Bahan').toString();
+      final unit = (stockData['unit'] ?? 'Pcs').toString();
+      final pricePerUnit = _asDouble(stockData['pricePerUnit']);
+      final lossValue = quantity * pricePerUnit;
+      final recorderName =
+          (userData['nama'] ?? user.displayName ?? 'Kepala Dapur').toString();
+
+      // 1. Perbarui stok.
+      transaction.update(stockRef, {
+        'stockQty': stockAfter,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      // 2. Simpan riwayat waste.
+      transaction.set(historyRef, {
+        'type': 'waste',
+        'stockName': stockName,
+        'quantity': quantity,
+        'unit': unit,
+        'pricePerUnit': pricePerUnit,
+        'lossValue': lossValue,
+        'reason': reason.trim(),
+        'note': note.trim(),
+        'stockBefore': stockBefore,
+        'stockAfter': stockAfter,
+        'recordedByUid': user.uid,
+        'recordedByName': recorderName,
+        'recordedByRole': 'kepala_dapur',
+        'approvalStatus': 'menunggu_verifikasi_admin',
+        'verifiedByUid': null,
+        'verifiedByName': null,
+        'verifiedAt': null,
+        'adminNote': '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      // 3. Buat notifikasi Admin dalam transaksi yang sama.
+      transaction.set(notificationRef, {
+        'title': 'Laporan Waste Baru',
+        'message':
+            '$recorderName mencatat waste $stockName sebanyak ${_formatNumber(quantity)} $unit. Alasan: ${reason.trim()}. Estimasi kerugian: Rp ${_formatNumber(lossValue)}.',
+        'type': 'waste',
+        'stockId': stockId,
+        'stockName': stockName,
+        'quantity': quantity,
+        'unit': unit,
+        'lossValue': lossValue,
+        'reason': reason.trim(),
+        'note': note.trim(),
+        'recordedByUid': user.uid,
+        'recordedByName': recorderName,
+        'recipientRole': 'admin',
+        'isRead': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+
+  // Admin memverifikasi satu laporan waste. Status hanya dapat diputuskan
+  // sekali; stok tidak dikurangi lagi karena sudah berkurang saat pencatatan.
+  static Future<void> decideWaste({
+    required DocumentReference<Map<String, dynamic>> wasteRef,
+    required bool approved,
+    String adminNote = '',
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      throw StateError('Sesi pengguna tidak ditemukan. Silakan login ulang.');
+    }
+
+    final userRef = _db.collection('users').doc(user.uid);
+    await _db.runTransaction((transaction) async {
+      final userSnapshot = await transaction.get(userRef);
+      final wasteSnapshot = await transaction.get(wasteRef);
+
+      if (!userSnapshot.exists ||
+          (userSnapshot.data()?['role'] ?? '').toString() != 'admin') {
+        throw StateError('Hanya Admin yang dapat memverifikasi waste.');
+      }
+      if (!wasteSnapshot.exists) {
+        throw StateError('Data waste tidak ditemukan.');
+      }
+
+      final waste = wasteSnapshot.data() ?? <String, dynamic>{};
+      if ((waste['type'] ?? '').toString() != 'waste') {
+        throw StateError('Dokumen ini bukan laporan waste.');
+      }
+      if ((waste['approvalStatus'] ?? 'menunggu_verifikasi_admin')
+              .toString() !=
+          'menunggu_verifikasi_admin') {
+        throw StateError('Laporan waste ini sudah pernah diverifikasi.');
+      }
+
+      final userData = userSnapshot.data() ?? <String, dynamic>{};
+      final adminName =
+          (userData['nama'] ?? user.displayName ?? 'Admin').toString();
+
+      transaction.update(wasteRef, {
+        'approvalStatus': approved ? 'disetujui' : 'ditolak',
+        'verifiedByUid': user.uid,
+        'verifiedByName': adminName,
+        'verifiedAt': FieldValue.serverTimestamp(),
+        'adminNote': adminNote.trim(),
+      });
+    });
+  }
+
+  // Riwayat waste lintas bahan untuk halaman pemantauan.
+  static Stream<QuerySnapshot<Map<String, dynamic>>> watchWasteHistory() =>
+      _db.collectionGroup('riwayat_stok')
+          .where('type', isEqualTo: 'waste')
+          .snapshots();
+
   static Future<String> createStockRequest({
     required String name,
     required String unit,

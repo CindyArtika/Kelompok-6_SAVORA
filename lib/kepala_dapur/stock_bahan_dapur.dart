@@ -277,7 +277,6 @@ class _StokBahanDapurState extends State<StokBahanDapur> {
   static const Color background = Color(0xFFF4F8F5);
   static const Color textColor = Color(0xFF17212D);
   static const Color muted = Color(0xFF758078);
-  static const Color lightGreen = Color(0xFFE5F0E3);
   final TextEditingController _searchController = TextEditingController();
 
   String _searchQuery = '';
@@ -386,7 +385,6 @@ class _StokBahanDapurState extends State<StokBahanDapur> {
               color: background,
               child: Column(
                 children: [
-                  _buildHeader(),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                     child: _buildSearch(),
@@ -622,51 +620,6 @@ class _StokBahanDapurState extends State<StokBahanDapur> {
     );
   }
 
- Widget _buildHeader() {
-  return Padding(
-    padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Persediaan Dapur',
-                style: TextStyle(
-                  color: primary,
-                  fontSize: 23,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 5),
-              const Text(
-                'Kelola dan pantau seluruh stok bahan SAVORA.',
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            color: lightGreen,
-            borderRadius: BorderRadius.circular(15),
-          ),
-          child: const Icon(
-            Icons.inventory_2_rounded,
-            color: primary,
-            size: 24,
-          ),
-        ),
-      ],
-    ),
-  );
-}
 
   Widget _buildStockSummary() {
     final critical = _stocks.where((e) => e['status'] == 'Kritis').length;

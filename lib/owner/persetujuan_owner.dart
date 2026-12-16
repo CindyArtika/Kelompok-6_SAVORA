@@ -11,8 +11,8 @@ class PersetujuanOwner extends StatefulWidget {
 
 class _PersetujuanOwnerState extends State<PersetujuanOwner> {
   static const Color primary = Color(0xFF143C2D);
-  static const Color background = Color(0xFFF4F8F5);
-  static const Color muted = Color(0xFF758078);
+  static const Color background = Color(0xFFF3F8F4);
+  static const Color muted = Color(0xFF89958E);
 
   bool sedangMemproses = false;
   int _selectedRiwayatTab = 0;
@@ -113,6 +113,7 @@ class _PersetujuanOwnerState extends State<PersetujuanOwner> {
     return Container(
       color: background,
       child: SafeArea(
+        top: false,
         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: requestStream,
           builder: (context, snapshot) {
@@ -148,7 +149,7 @@ class _PersetujuanOwnerState extends State<PersetujuanOwner> {
             }
 
             return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 30),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
               children: [
                 const Text(
                   'Persetujuan PO',
@@ -167,7 +168,7 @@ class _PersetujuanOwnerState extends State<PersetujuanOwner> {
                 Container(
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8EFEA),
+                    color: const Color(0xFFEAF2EC),
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
@@ -320,7 +321,7 @@ class _PersetujuanOwnerState extends State<PersetujuanOwner> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFDCEBDD)),
+        border: Border.all(color: const Color(0xFFE5ECE7)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -337,11 +338,11 @@ class _PersetujuanOwnerState extends State<PersetujuanOwner> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE4F3E7),
+                  color: const Color(0xFFE5F5E2),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text('Disetujui',
-                  style: TextStyle(color: Color(0xFF287443), fontSize: 10,
+                  style: TextStyle(color: Color(0xFF27833D), fontSize: 10,
                     fontWeight: FontWeight.w700)),
               ),
             ],
@@ -371,7 +372,7 @@ class _PersetujuanOwnerState extends State<PersetujuanOwner> {
             width: 45,
             height: 45,
             decoration: BoxDecoration(
-              color: const Color(0xFFE1F0E5),
+              color: const Color(0xFFD9F3D4),
               borderRadius: BorderRadius.circular(13),
             ),
             child: const Icon(Icons.fact_check_outlined, color: primary),
@@ -419,7 +420,7 @@ class _PersetujuanOwnerState extends State<PersetujuanOwner> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE5ECE6)),
+        border: Border.all(color: const Color(0xFFE5ECE7)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,7 +446,7 @@ class _PersetujuanOwnerState extends State<PersetujuanOwner> {
                 ),
               ),
               const Icon(Icons.hourglass_top_rounded,
-                  color: Color(0xFFC18A25)),
+                  color: Color(0xFFD47A08)),
             ],
           ),
           const SizedBox(height: 15),

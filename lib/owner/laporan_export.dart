@@ -6,15 +6,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
-// Ekspor Laporan Keuangan Owner ke PDF dan Excel (.xlsx).
-// File dibuat di folder sementara aplikasi lalu dibagikan lewat share sheet
-// sistem (simpan ke Drive/File, kirim ke WhatsApp/email, dsb.).
-//
-// Teks pada PDF sengaja memakai karakter Latin biasa (tanpa simbol khusus)
-// agar tampil benar dengan font bawaan PDF.
-
-// ================= DATA =================
-
 class ReportTxn {
   final bool isIncome;
   final double amount;

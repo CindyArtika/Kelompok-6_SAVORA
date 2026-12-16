@@ -973,7 +973,7 @@ void _showQrisSimulation() {
       }
 
       // Ambil nama kasir dari profil users/{uid} yang sedang login.
-      // UID hanya dipakai untuk mengambil profil dan tidak disimpan ke orders.
+      // UID disimpan agar sesuai Security Rules dan riwayat per kasir.
       final userSnapshot = await firestore
           .collection('users')
           .doc(currentUser.uid)
@@ -994,6 +994,7 @@ void _showQrisSimulation() {
           'totalAmount': total,
           'status': 'paid',
           'paymentMethod': paymentMethod,
+          'cashierUid': currentUser.uid,
           'cashierName': cashierName,
           'date': now,
           'createdAt': FieldValue.serverTimestamp(),

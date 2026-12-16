@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:tubes_pemmob/services/stock_firestore_service.dart';
 import 'package:tubes_pemmob/widgets/savora_loading.dart';
@@ -7,6 +8,8 @@ import 'package:tubes_pemmob/admin/profile_admin.dart';
 import 'package:tubes_pemmob/admin/bahan_admin.dart';
 import 'package:tubes_pemmob/admin/laba_rugi_admin.dart';
 import 'package:tubes_pemmob/admin/resep_admin.dart';
+import 'package:tubes_pemmob/admin/stock_adjustment_admin.dart';
+import 'package:tubes_pemmob/admin/waste_monitoring_admin.dart';
 import 'pengadaan_admin.dart';
 
 class AdminHome extends StatefulWidget {
@@ -26,6 +29,16 @@ class _AdminHomeState extends State<AdminHome> {
   int _selectedIndex = 0;
   bool _isLoading = true;
 
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _stocksStream =
+      StockFirestoreService.watchStocks();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _ordersStream =
+      FirebaseFirestore.instance.collection('orders').snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _expensesStream =
+      FirebaseFirestore.instance
+          .collection('financial_transactions')
+          .where('type', isEqualTo: 'expense')
+          .snapshots();
+
   final List<String> _menuNames = [
     'Beranda',
     'Bahan',
@@ -44,24 +57,7 @@ class _AdminHomeState extends State<AdminHome> {
     Icons.trending_up_rounded,
   ];
 
-  final List<Map<String, dynamic>> bahanMenipis = [
-    {
-      'nama': 'Fresh Milk Pasteurisasi 1L',
-      'sisa': '4.5 L',
-      'minimum': '15 L',
-      'persen': 0.30,
-      'warna': const Color(0xFFFF5B5B),
-      'gambar': Icons.local_drink,
-    },
-    {
-      'nama': 'Sirup Vanilla 750ml',
-      'sisa': '1 Btl',
-      'minimum': '4 Btl',
-      'persen': 0.25,
-      'warna': Colors.orange,
-      'gambar': Icons.liquor,
-    },
-  ];
+
 
   @override
   void initState() {
@@ -97,9 +93,26 @@ class _AdminHomeState extends State<AdminHome> {
   }
 
   void _changeTab(int index) {
+    // Index 5 dipakai sebagai penanda dari notifikasi waste,
+    // bukan sebagai tab navigasi utama.
+    if (index == 5) {
+      _openWasteMonitoring();
+      return;
+    }
+
+    if (index < 0 || index >= _menuNames.length) return;
     setState(() {
       _selectedIndex = index;
     });
+  }
+
+  void _openWasteMonitoring() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const WasteMonitoringAdmin(),
+      ),
+    );
   }
 
   // ================= BUILD =================
@@ -113,28 +126,218 @@ class _AdminHomeState extends State<AdminHome> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: background,
-      body: SafeArea(
-        child: _selectedIndex == 0
-            ? _buildDashboard()
-            : _selectedIndex == 1
-            ? const BahanAdmin()
-            : _selectedIndex == 2
-            ? const ResepAdmin()
-            : _selectedIndex == 3
-            ? const PengadaanAdmin()
-            : _selectedIndex == 4
-            ? const LabaRugiAdmin()
-            : _buildOtherPage(),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: primary,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      child: Scaffold(
+        backgroundColor: background,
+        body: _selectedIndex == 0
+            ? SafeArea(top: false, child: _buildDashboard())
+            : (_selectedIndex == 1 || _selectedIndex == 2)
+                ? SafeArea(
+                    top: false,
+                    child: Column(
+                      children: [
+                        _buildAdminPageHeader(),
+                        Expanded(
+                          child: _selectedIndex == 1
+                              ? const BahanAdmin()
+                              : const ResepAdmin(),
+                        ),
+                      ],
+                    ),
+                  )
+                : SafeArea(
+                    // Jangan sisakan SafeArea di atas untuk Pengadaan dan
+                    // Laba & Rugi. Header masing-masing halaman harus bisa
+                    // menggambar warna sampai ke belakang status bar.
+                    top: false,
+                    child: _selectedIndex == 3
+                        ? const PengadaanAdmin()
+                        : _selectedIndex == 4
+                            ? const LabaRugiAdmin()
+                            : _selectedIndex == 5
+                                ? const WasteMonitoringAdmin()
+                                : _buildOtherPage(),
+                  ),
+        bottomNavigationBar: _buildBottomNavigation(),
+      ),
+    );
+  }
+
+  // Header tetap untuk halaman Bahan dan Resep.
+  // Diletakkan di luar area scroll agar tidak ikut bergeser.
+  Widget _buildAdminPageHeader() {
+    return Container(
+      width: double.infinity,
+      color: primary,
+      padding: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.of(context).padding.top + 10,
+        16,
+        14,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(17),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                'assets/images/Logo_savora.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.store_rounded,
+                  size: 29,
+                  color: primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'SAVORA',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.circle, color: Color(0xFFACD684), size: 8),
+                    const SizedBox(width: 6),
+                    Text(
+                      _selectedIndex == 1 ? 'Admin Bahan' : 'Admin Resep',
+                      style: const TextStyle(
+                        color: Color(0xFFDCE9DF),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
   // ================= DASHBOARD =================
 
   Widget _buildDashboard() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _stocksStream,
+      builder: (context, stockSnapshot) {
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _ordersStream,
+          builder: (context, orderSnapshot) {
+            return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: _expensesStream,
+              builder: (context, expenseSnapshot) {
+                if (stockSnapshot.hasError ||
+                    orderSnapshot.hasError ||
+                    expenseSnapshot.hasError) {
+                  return _buildDashboardError();
+                }
+
+                if (!stockSnapshot.hasData ||
+                    !orderSnapshot.hasData ||
+                    !expenseSnapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final stocks = stockSnapshot.data!.docs
+                    .map((doc) => StockFirestoreService.normalize(doc.data()))
+                    .toList();
+                final todayOrders = orderSnapshot.data!.docs.where((doc) {
+                  final data = doc.data();
+                  return data['status'] == 'paid' &&
+                      _isToday(data['date'] ?? data['createdAt']);
+                }).toList();
+                final todayExpenses = expenseSnapshot.data!.docs.where((doc) {
+                  final data = doc.data();
+                  return _isToday(data['date'] ?? data['createdAt']);
+                }).toList();
+
+                final stockValue = stocks.fold<double>(0, (total, item) {
+                  return total +
+                      _toDouble(item['stockQty']) *
+                      _toDouble(item['pricePerUnit']);
+                });
+                final lowStocks = stocks.where((item) {
+                  return _toDouble(item['stockQty']) <=
+                      _toDouble(item['minimumThreshold']);
+                }).toList();
+                final criticalStocks = stocks.where((item) {
+                  return _toDouble(item['stockQty']) <=
+                      _toDouble(item['criticalThreshold']);
+                }).toList();
+                final salesToday = todayOrders.fold<double>(0, (total, doc) {
+                  return total + _toDouble(doc.data()['totalAmount']);
+                });
+                final expensesToday = todayExpenses.fold<double>(0, (total, doc) {
+                  return total + _toDouble(doc.data()['amount']);
+                });
+                final profitToday = salesToday - expensesToday;
+
+                final lowStockCards = lowStocks.take(2).map((item) {
+                  final qty = _toDouble(item['stockQty']);
+                  final min = _toDouble(item['minimumThreshold']);
+                  final ratio = min > 0 ? (qty / min).clamp(0.0, 1.0) : 0.0;
+                  final critical = qty <= _toDouble(item['criticalThreshold']);
+                  return <String, dynamic>{
+                    'nama': item['name'] ?? 'Bahan',
+                    'sisa': '${_formatQty(qty)} ${item['unit'] ?? 'Pcs'}',
+                    'minimum': '${_formatQty(min)} ${item['unit'] ?? 'Pcs'}',
+                    'persen': ratio.toDouble(),
+                    'warna': critical ? const Color(0xFFD94747) : Colors.orange,
+                    'gambar': _stockImage(item['name']?.toString() ?? ''),
+                  };
+                }).toList();
+
+                return _buildDashboardContent(
+                  stockValue: stockValue,
+                  lowStockCount: lowStocks.length,
+                  criticalStocks: criticalStocks,
+                  lowStockCards: lowStockCards,
+                  expensesToday: expensesToday,
+                  profitToday: profitToday,
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildDashboardContent({
+    required double stockValue,
+    required int lowStockCount,
+    required List<Map<String, dynamic>> criticalStocks,
+    required List<Map<String, dynamic>> lowStockCards,
+    required double expensesToday,
+    required double profitToday,
+  }) {
     return Column(
       children: [
         _buildHeader(),
@@ -146,9 +349,13 @@ class _AdminHomeState extends State<AdminHome> {
               children: [
                 _buildGreeting(),
                 const SizedBox(height: 12),
-                _buildSummary(),
+                _buildSummary(
+                  stockValue: stockValue,
+                  lowStockCount: lowStockCount,
+                  expensesToday: expensesToday,
+                ),
                 const SizedBox(height: 22),
-                _buildCriticalStock(),
+                _buildCriticalStock(criticalStocks),
                 const SizedBox(height: 24),
                 _buildSectionTitle(
                   'Bahan Menipis',
@@ -156,9 +363,12 @@ class _AdminHomeState extends State<AdminHome> {
                   onTap: () => _changeTab(1),
                 ),
                 const SizedBox(height: 14),
-                ...bahanMenipis.map(_buildStockCard),
+                if (lowStockCards.isEmpty)
+                  _buildEmptyStockState()
+                else
+                  ...lowStockCards.map(_buildStockCard),
                 const SizedBox(height: 12),
-                _buildProfitCard(),
+                _buildProfitCard(profitToday),
                 const SizedBox(height: 22),
                 const Text(
                   'Aksi Cepat',
@@ -178,17 +388,118 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
+  Widget _buildDashboardError() {
+    return Column(
+      children: [
+        _buildHeader(),
+        const Expanded(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Text(
+                'Data dashboard belum dapat dimuat. Periksa koneksi dan izin akses Firestore.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: muted),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  bool _isToday(dynamic value) {
+    DateTime? date;
+    if (value is Timestamp) date = value.toDate();
+    if (value is DateTime) date = value;
+    if (date == null) return false;
+    final now = DateTime.now();
+    return date.year == now.year &&
+        date.month == now.month &&
+        date.day == now.day;
+  }
+
+  double _toDouble(dynamic value) {
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  String _formatQty(double value) =>
+      value == value.roundToDouble() ? value.toInt().toString() : value.toStringAsFixed(1);
+
+  String _formatRupiah(num value) {
+    final number = value.round().abs().toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < number.length; i++) {
+      buffer.write(number[i]);
+      final remaining = number.length - i - 1;
+      if (remaining > 0 && remaining % 3 == 0) buffer.write('.');
+    }
+    return '${value < 0 ? '- ' : ''}Rp ${buffer.toString()}';
+  }
+
+  String? _stockImage(String name) {
+    final value = name.toLowerCase();
+
+    if (value.contains('alas kertas pastry')) {
+      return 'assets/images/Pastry/alas_kertas_pastry.png';
+    }
+    if (value.contains('aluminium foil')) {
+      return 'assets/images/Perlengkapan_Operasional_Dapur/aluminium_foil.png';
+    }
+    if (value.contains('box pastry sedang')) {
+      return 'assets/images/Pastry/box_pastry_sedang.png';
+    }
+    if (value.contains('red velvet')) {
+      return 'assets/images/Bahan_Minuman/09_bubuk_red_velvet.png';
+    }
+    if (value.contains('fresh milk')) {
+      return 'assets/images/Bahan_Minuman/02_susu_fresh_milk.png';
+    }
+    if (value.contains('biji kopi')) {
+      return 'assets/images/Bahan_Minuman/06_biji_kopi.png';
+    }
+    if (value.contains('gula aren')) {
+      return 'assets/images/Bahan_Minuman/gula_aren.png';
+    }
+    if (value.contains('gula pasir')) {
+      return 'assets/images/Bahan_Minuman/gula_pasIr.png';
+    }
+
+    return null;
+  }
+
+  Widget _buildEmptyStockState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: const Text(
+        'Semua stok berada di atas batas minimum.',
+        style: TextStyle(color: muted),
+      ),
+    );
+  }
+
   // ================= HEADER =================
 
   Widget _buildHeader() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(0, 10, 0, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        14,
+        MediaQuery.of(context).padding.top + 10,
+        14,
+        12,
+      ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: primary,
         boxShadow: [
           BoxShadow(
-            color: primary.withValues(alpha: 0.08),
+            color: primary.withValues(alpha: 0.16),
             blurRadius: 14,
             offset: const Offset(0, 3),
           ),
@@ -199,17 +510,18 @@ class _AdminHomeState extends State<AdminHome> {
           Container(
             width: 58,
             height: 58,
+            padding: const EdgeInsets.all(5),
             decoration: BoxDecoration(
-              color: const Color(0xFFDCEBD5),
+              color: Colors.white,
               borderRadius: BorderRadius.circular(18),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(13),
               child: Image.asset(
                 'assets/images/Logo_savora.png',
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) {
-                  return const Icon(Icons.store, size: 30, color: primary);
+                  return const Icon(Icons.store_rounded, size: 30, color: primary);
                 },
               ),
             ),
@@ -226,7 +538,7 @@ class _AdminHomeState extends State<AdminHome> {
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
-                    color: textColor,
+                    color: Colors.white,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -236,7 +548,7 @@ class _AdminHomeState extends State<AdminHome> {
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: lightGreen,
+                        color: const Color(0xFFACD684),
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -244,7 +556,7 @@ class _AdminHomeState extends State<AdminHome> {
                     const Text(
                       'Outlet Buka',
                       style: TextStyle(
-                        color: primary,
+                        color: Colors.white,
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                       ),
@@ -282,10 +594,10 @@ class _AdminHomeState extends State<AdminHome> {
             },
             child: const CircleAvatar(
               radius: 22,
-              backgroundColor: Color(0xFFDCE8DF),
+              backgroundColor: Color(0xFFACD684),
               child: CircleAvatar(
                 radius: 19,
-                backgroundColor: Colors.white,
+                backgroundColor: Color(0xFFE1F0DE),
                 child: Icon(Icons.person, color: primary, size: 25),
               ),
             ),
@@ -301,11 +613,11 @@ class _AdminHomeState extends State<AdminHome> {
         Container(
           width: 44,
           height: 44,
-          decoration: const BoxDecoration(
-            color: Color(0xFFEAF0EC),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.14),
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, color: primary, size: 25),
+          child: Icon(icon, color: Colors.white, size: 25),
         ),
         if (showDot)
           Positioned(
@@ -404,46 +716,46 @@ class _AdminHomeState extends State<AdminHome> {
 
   // ================= SUMMARY =================
 
-  Widget _buildSummary() {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _summaryCard(
-            icon: Icons.account_balance_wallet,
-            iconColor: primary,
-            iconBackground: const Color(0xFFBFE4C8),
-            title: 'Valuasi Stok',
-            value: 'Rp 24,8 Jt',
-            footer: 'â†‘ 12%',
-            footerColor: const Color(0xFF388957),
+  Widget _buildSummary({
+    required double stockValue,
+    required int lowStockCount,
+    required double expensesToday,
+  }) {
+    return SizedBox(
+      height: 128,
+      child: Row(
+        children: [
+          Expanded(
+            child: _summaryCard(
+              icon: Icons.account_balance_wallet_rounded,
+              iconColor: primary,
+              iconBackground: const Color(0xFFBFE4C8),
+              title: 'Valuasi Stok',
+              value: _formatRupiah(stockValue),
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _summaryCard(
-            icon: Icons.warning_amber_outlined,
-            iconColor: const Color(0xFFD94747),
-            iconBackground: const Color(0xFFFFDADA),
-            title: 'Perlu Restock',
-            value: '3 Bahan',
-            footer: 'â†’ Lihat',
-            footerColor: const Color(0xFFB94A45),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _summaryCard(
+              icon: Icons.warning_amber_rounded,
+              iconColor: const Color(0xFFD94747),
+              iconBackground: const Color(0xFFFFDADA),
+              title: 'Perlu Restock',
+              value: '$lowStockCount Bahan',
+            ),
           ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _summaryCard(
-            icon: Icons.delete_outline,
-            iconColor: const Color(0xFF596477),
-            iconBackground: const Color(0xFFE3E7EB),
-            title: 'Waste Hari Ini',
-            value: 'Rp 88rb',
-            footer: 'â†“ 8%',
-            footerColor: const Color(0xFF388957),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _summaryCard(
+              icon: Icons.payments_outlined,
+              iconColor: const Color(0xFF596477),
+              iconBackground: const Color(0xFFE3E7EB),
+              title: 'Pengeluaran',
+              value: _formatRupiah(expensesToday),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -453,20 +765,18 @@ class _AdminHomeState extends State<AdminHome> {
     required Color iconBackground,
     required String title,
     required String value,
-    required String footer,
-    required Color footerColor,
   }) {
     return Container(
-      height: 150,
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+      height: 128,
+      padding: const EdgeInsets.fromLTRB(10, 10, 10, 9),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(20),
+        color: Colors.white.withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
             color: primary.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
@@ -474,47 +784,44 @@ class _AdminHomeState extends State<AdminHome> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 48,
-            height: 48,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               color: iconBackground,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(13),
             ),
-            child: Icon(icon, color: iconColor, size: 25),
+            child: Icon(icon, color: iconColor, size: 20),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 7),
           Text(
             title,
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 12,
+              fontSize: 10.5,
               fontWeight: FontWeight.w600,
               color: textColor,
             ),
           ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: title == 'Perlu Restock'
-                    ? const Color(0xFFD94747)
-                    : textColor,
+          const SizedBox(height: 3),
+          Expanded(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: title == 'Perlu Restock'
+                        ? const Color(0xFFD94747)
+                        : textColor,
+                  ),
+                ),
               ),
-            ),
-          ),
-          const Spacer(),
-          Text(
-            footer,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: footerColor,
             ),
           ),
         ],
@@ -524,7 +831,11 @@ class _AdminHomeState extends State<AdminHome> {
 
   // ================= CRITICAL STOCK =================
 
-  Widget _buildCriticalStock() {
+  Widget _buildCriticalStock(List<Map<String, dynamic>> criticalStocks) {
+    final names = criticalStocks
+        .take(3)
+        .map((item) => (item['name'] ?? 'Bahan').toString())
+        .join(', ');
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -541,29 +852,31 @@ class _AdminHomeState extends State<AdminHome> {
       child: Row(
         children: [
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '3 Bahan Kritis',
-                  style: TextStyle(
+                  '${criticalStocks.length} Bahan Kritis',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Susu, Biji Kopi, Sirup Vanilla',
-                  style: TextStyle(color: Color(0xFFD9E4DD), fontSize: 12),
+                  names.isEmpty ? 'Tidak ada stok kritis' : names,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFFD9E4DD), fontSize: 12),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 8),
           ElevatedButton(
-            onPressed: () => _changeTab(3),
+            onPressed: () => _changeTab(1),
             style: ElevatedButton.styleFrom(
               foregroundColor: primary,
               backgroundColor: const Color(0xFFE4F4DF),
@@ -577,7 +890,7 @@ class _AdminHomeState extends State<AdminHome> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 SizedBox(width: 4),
-                Text('Buat PO', style: TextStyle(fontWeight: FontWeight.w800)),
+                Text('Lihat Bahan', style: TextStyle(fontWeight: FontWeight.w800)),
                 SizedBox(width: 4),
                 Icon(Icons.arrow_forward, size: 17),
               ],
@@ -661,11 +974,26 @@ class _AdminHomeState extends State<AdminHome> {
               color: const Color(0xFFF2F4F0),
               borderRadius: BorderRadius.circular(18),
             ),
-            child: Icon(
-              bahan['gambar'] as IconData,
-              color: const Color(0xFF718477),
-              size: 36,
-            ),
+            child: bahan['gambar'] != null
+                ? Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Image.asset(
+                      bahan['gambar'] as String,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.inventory_2,
+                          color: Color(0xFF718477),
+                          size: 36,
+                        );
+                      },
+                    ),
+                  )
+                : const Icon(
+                    Icons.inventory_2,
+                    color: Color(0xFF718477),
+                    size: 36,
+                  ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -731,7 +1059,7 @@ class _AdminHomeState extends State<AdminHome> {
 
   // ================= PROFIT CARD =================
 
-  Widget _buildProfitCard() {
+  Widget _buildProfitCard(double profitToday) {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -741,12 +1069,12 @@ class _AdminHomeState extends State<AdminHome> {
       ),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Estimasi Laba Hari Ini',
+                const Text(
+                  'Selisih Pemasukan & Pengeluaran Hari Ini',
                   style: TextStyle(
                     color: primary,
                     fontSize: 13,
@@ -758,7 +1086,7 @@ class _AdminHomeState extends State<AdminHome> {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Rp 1.112.000',
+                    _formatRupiah(profitToday),
                     style: TextStyle(
                       color: primary,
                       fontSize: 23,
@@ -767,10 +1095,10 @@ class _AdminHomeState extends State<AdminHome> {
                   ),
                 ),
                 Text(
-                  '(55.6%)',
+                  'Penjualan dibayar dikurangi seluruh pengeluaran',
                   style: TextStyle(
                     color: Color(0xFF57966B),
-                    fontSize: 13,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -810,26 +1138,38 @@ class _AdminHomeState extends State<AdminHome> {
             icon: Icons.qr_code_scanner,
             label: 'Opname',
             onTap: () {
-              _showMessage('Fitur Opname akan dibuka.');
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) =>
+                      const StockAdjustmentAdmin(mode: 'opname'),
+                ),
+              );
             },
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: _quickAction(
-            icon: Icons.shopping_cart,
-            label: 'Catat Waste',
-            onTap: () {
-              _showMessage('Fitur Catat Waste akan dibuka.');
-            },
+            icon: Icons.menu_book_rounded,
+            label: 'Resep',
+            onTap: () => _changeTab(2),
           ),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: _quickAction(
-            icon: Icons.inventory_2,
-            label: 'Katalog',
-            onTap: () => _changeTab(1),
+            icon: Icons.shopping_bag_rounded,
+            label: 'Pengadaan',
+            onTap: () => _changeTab(3),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _quickAction(
+            icon: Icons.delete_sweep_rounded,
+            label: 'Laporan Waste',
+            onTap: _openWasteMonitoring,
           ),
         ),
       ],
@@ -1043,15 +1383,6 @@ class _AdminHomeState extends State<AdminHome> {
 
   // ================= SNACKBAR =================
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: primary,
-      ),
-    );
-  }
 }
 
 // NAVIGATION PAINTER

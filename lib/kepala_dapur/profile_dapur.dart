@@ -28,25 +28,28 @@ class _ProfileDapurState extends State<ProfileDapur> {
   }
 
   // EDIT NAMA PROFIL
-  Future<void> _editProfile() async {
-    final user = currentUser;
-    if (user == null) return;
+  
+ Future<void> _editProfile() async {
+  final user = currentUser;
+  if (user == null) return;
 
-    final controller = TextEditingController(
-      text: user.displayName ?? '',
-    );
+  String newName = user.displayName ?? '';
 
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+  final result = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
         title: const Text('Edit Nama Profil'),
-        content: TextField(
-          controller: controller,
+        content: TextFormField(
+          initialValue: newName,
           textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(
             labelText: 'Nama Lengkap',
             border: OutlineInputBorder(),
           ),
+          onChanged: (value) {
+            newName = value;
+          },
         ),
         actions: [
           TextButton(
@@ -54,10 +57,9 @@ class _ProfileDapurState extends State<ProfileDapur> {
             child: const Text('Batal'),
           ),
           ElevatedButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              controller.text.trim(),
-            ),
+            onPressed: () {
+              Navigator.pop(dialogContext, newName.trim());
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: primary,
               foregroundColor: Colors.white,
@@ -65,72 +67,75 @@ class _ProfileDapurState extends State<ProfileDapur> {
             child: const Text('Simpan'),
           ),
         ],
-      ),
-    );
+      );
+    },
+  );
 
-    controller.dispose();
+  if (result == null) return;
 
-    if (result == null) return;
-    if (result.isEmpty) {
-      _showMessage('Nama tidak boleh kosong.');
-      return;
-    }
-
-    try {
-      await user.updateDisplayName(result);
-      await user.reload();
-
-      if (!mounted) return;
-      setState(() {});
-      _showMessage('Nama profil berhasil diperbarui.');
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      _showMessage('Gagal memperbarui nama: ${e.message ?? e.code}');
-    } catch (_) {
-      if (!mounted) return;
-      _showMessage('Terjadi kesalahan saat memperbarui nama.');
-    }
+  if (result.isEmpty) {
+    _showMessage('Nama tidak boleh kosong.');
+    return;
   }
 
+  try {
+    await user.updateDisplayName(result);
+    await user.reload();
+
+    if (!mounted) return;
+
+    setState(() {});
+    _showMessage('Nama profil berhasil diperbarui.');
+  } on FirebaseAuthException catch (e) {
+    if (!mounted) return;
+    _showMessage('Gagal memperbarui nama profil: ${e.message}');
+  } catch (_) {
+    if (!mounted) return;
+    _showMessage('Terjadi kesalahan saat memperbarui nama profil.');
+  }
+}
+
   // UBAH PASSWORD
-  Future<void> _changePassword() async {
-    final user = currentUser;
-    if (user == null) return;
+ 
+Future<void> _changePassword() async {
+  final user = currentUser;
+  if (user == null) return;
 
-    final oldController = TextEditingController();
-    final newController = TextEditingController();
-    final confirmController = TextEditingController();
+  String oldPassword = '';
+  String newPassword = '';
+  String confirmPassword = '';
 
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Keamanan Akun'),
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Ubah Password'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: oldController,
+              TextFormField(
                 obscureText: true,
                 decoration: const InputDecoration(
-                  labelText: 'Password saat ini',
+                  labelText: 'Password Saat Ini',
                 ),
+                onChanged: (value) => oldPassword = value,
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: newController,
+              TextFormField(
                 obscureText: true,
                 decoration: const InputDecoration(
-                  labelText: 'Password baru',
+                  labelText: 'Password Baru',
                 ),
+                onChanged: (value) => newPassword = value,
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: confirmController,
+              TextFormField(
                 obscureText: true,
                 decoration: const InputDecoration(
-                  labelText: 'Ulangi password baru',
+                  labelText: 'Konfirmasi Password Baru',
                 ),
+                onChanged: (value) => confirmPassword = value,
               ),
             ],
           ),
@@ -146,70 +151,65 @@ class _ProfileDapurState extends State<ProfileDapur> {
               backgroundColor: primary,
               foregroundColor: Colors.white,
             ),
-            child: const Text('Perbarui'),
+            child: const Text('Simpan'),
           ),
         ],
-      ),
+      );
+    },
+  );
+
+  if (result != true) return;
+
+  if (oldPassword.isEmpty ||
+      newPassword.isEmpty ||
+      confirmPassword.isEmpty) {
+    _showMessage('Semua kolom harus diisi.');
+    return;
+  }
+
+  if (newPassword.length < 6) {
+    _showMessage('Password baru minimal 6 karakter.');
+    return;
+  }
+
+  if (newPassword != confirmPassword) {
+    _showMessage('Konfirmasi password tidak cocok.');
+    return;
+  }
+
+  try {
+    final email = user.email;
+
+    if (email == null) {
+      _showMessage('Akun ini tidak memiliki email.');
+      return;
+    }
+
+    final credential = EmailAuthProvider.credential(
+      email: email,
+      password: oldPassword,
     );
 
-    final oldPassword = oldController.text;
-    final newPassword = newController.text;
-    final confirmPassword = confirmController.text;
+    await user.reauthenticateWithCredential(credential);
+    await user.updatePassword(newPassword);
 
-    oldController.dispose();
-    newController.dispose();
-    confirmController.dispose();
+    if (!mounted) return;
 
-    if (result != true) return;
+    _showMessage('Password berhasil diperbarui.');
+  } on FirebaseAuthException catch (e) {
+    if (!mounted) return;
 
-    if (oldPassword.isEmpty ||
-        newPassword.isEmpty ||
-        confirmPassword.isEmpty) {
-      _showMessage('Lengkapi semua kolom password.');
-      return;
+    if (e.code == 'wrong-password' ||
+        e.code == 'invalid-credential') {
+      _showMessage('Password saat ini salah.');
+    } else {
+      _showMessage('Gagal mengubah password: ${e.message}');
     }
-
-    if (newPassword.length < 6) {
-      _showMessage('Password baru minimal 6 karakter.');
-      return;
-    }
-
-    if (newPassword != confirmPassword) {
-      _showMessage('Ulangan password baru tidak cocok.');
-      return;
-    }
-
-    try {
-      final email = user.email;
-      if (email == null) {
-        _showMessage('Akun ini tidak memiliki email.');
-        return;
-      }
-
-      final credential = EmailAuthProvider.credential(
-        email: email,
-        password: oldPassword,
-      );
-
-      await user.reauthenticateWithCredential(credential);
-      await user.updatePassword(newPassword);
-
-      if (!mounted) return;
-      _showMessage('Password akun berhasil diperbarui.');
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-
-      if (e.code == 'wrong-password' ||
-          e.code == 'invalid-credential') {
-        _showMessage('Password saat ini tidak sesuai.');
-      } else {
-        _showMessage('Gagal memperbarui password: ${e.message ?? e.code}');
-      }
-    } catch (_) {
-      if (!mounted) return;
-      _showMessage('Terjadi kesalahan saat memperbarui password.');
-    }
+  } catch (_) {
+    if (!mounted) return;
+    _showMessage('Terjadi kesalahan saat mengubah password.');
   }
+}
 
 
 

@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class LabaRugiAdmin extends StatefulWidget {
   const LabaRugiAdmin({super.key});
@@ -103,6 +104,20 @@ class _LabaRugiAdminState extends State<LabaRugiAdmin> {
 
   double _amount(Map<String, dynamic> data) {
     final value = data['amount'];
+    if (value is num) return value.toDouble();
+    return double.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
+  // Waste memakai createdAt dari riwayat stok, bukan field date transaksi.
+  DateTime _wasteDateOf(Map<String, dynamic> data) {
+    final value = data['createdAt'];
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    return DateTime.now();
+  }
+
+  double _wasteAmount(Map<String, dynamic> data) {
+    final value = data['lossValue'];
     if (value is num) return value.toDouble();
     return double.tryParse(value?.toString() ?? '') ?? 0;
   }
@@ -616,7 +631,19 @@ Future<void> _showTransactionForm({
 
   @override
   Widget build(BuildContext context) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: primary,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+      ),
+      child: _buildContent(context),
+    );
+  }
+
+  Widget _buildContent(BuildContext context) {
     return Column(children: [
+      _adminHeader(),
       _pageHeader(),
       Expanded(child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(stream: _stream, builder: (context, snapshot) {
         if (snapshot.hasError) return _stateMessage(Icons.cloud_off_outlined, 'Gagal memuat transaksi', 'Periksa koneksi dan izin Firestore.\n${snapshot.error}');
@@ -631,26 +658,154 @@ Future<void> _showTransactionForm({
             .fold<double>(0, (total, d) => total + _amount(d.data()));
         final profit = income - expense;
         final margin = income == 0 ? 0.0 : profit / income * 100;
-        return RefreshIndicator(color: primary, onRefresh: () async { await _transactions.get(const GetOptions(source: Source.server)); }, child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 28), children: [
-          _periodSelector(),
-          const SizedBox(height: 16),
-          _profitCard(profit, margin),
-          const SizedBox(height: 12),
-          Row(children: [Expanded(child: _summaryCard('Pendapatan', income, incomeColor, Icons.trending_up_rounded)), const SizedBox(width: 10), Expanded(child: _summaryCard('Pengeluaran', expense, expenseColor, Icons.trending_down_rounded))]),
-          const SizedBox(height: 20),
-          _sectionTitle('Grafik Keuangan', 'Pendapatan vs Pengeluaran'),
-          const SizedBox(height: 12),
-          _chart(docs),
-          const SizedBox(height: 20),
-          _sectionTitle('Rincian Transaksi', '${docs.length} transaksi'),
-          const SizedBox(height: 10),
-          _transactionFilters(),
-          const SizedBox(height: 10),
-          if (docs.isEmpty) _stateMessage(Icons.receipt_long_outlined, 'Belum ada transaksi', 'Tambahkan pendapatan atau pengeluaran secara manual.' )
-          else ...docs.map(_transactionTile),
-        ]));
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          // Riwayat waste dibaca terpisah dan tidak dimasukkan ke total pengeluaran,
+          // karena biaya pembelian bahan baku sudah dicatat pada transaksi keuangan.
+          stream: FirebaseFirestore.instance
+              .collectionGroup('riwayat_stok')
+              .where('type', isEqualTo: 'waste')
+              .snapshots(),
+          builder: (context, wasteSnapshot) {
+            // Jangan menganggap data kosong ketika pembacaan Waste gagal.
+            // Perhitungan hanya dilakukan setelah stream berhasil dimuat.
+            final approvedWaste = wasteSnapshot.hasError
+                ? <QueryDocumentSnapshot<Map<String, dynamic>>>[]
+                : (wasteSnapshot.data?.docs ?? []).where((doc) {
+                    final data = doc.data();
+                    if ((data['approvalStatus'] ?? '').toString() !=
+                        'disetujui') {
+                      return false;
+                    }
+                    final date = _wasteDateOf(data);
+                    final start = _rangeStart;
+                    final end = _rangeEnd;
+                    return (start == null || !date.isBefore(start)) &&
+                        (end == null || date.isBefore(end));
+                  }).toList();
+
+            final approvedWasteLoss = approvedWaste.fold<double>(
+              0,
+              (total, doc) => total + _wasteAmount(doc.data()),
+            );
+
+            return RefreshIndicator(
+              color: primary,
+              onRefresh: () async {
+                await _transactions.get(const GetOptions(source: Source.server));
+              },
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+                children: [
+                  _periodSelector(),
+                  const SizedBox(height: 16),
+                  _profitCard(profit, margin),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: _summaryCard('Pendapatan', income, incomeColor, Icons.trending_up_rounded)),
+                    const SizedBox(width: 10),
+                    Expanded(child: _summaryCard('Pengeluaran', expense, expenseColor, Icons.trending_down_rounded)),
+                  ]),
+                  const SizedBox(height: 16),
+                  _approvedWasteCard(
+                    approvedWasteLoss,
+                    approvedWaste.length,
+                    isLoading:
+                        wasteSnapshot.connectionState == ConnectionState.waiting,
+                    errorMessage: wasteSnapshot.hasError
+                        ? 'Gagal memuat data. Periksa koneksi dan izin Firestore.'
+                        : null,
+                  ),
+                  const SizedBox(height: 20),
+                  _sectionTitle('Grafik Keuangan', 'Pendapatan vs Pengeluaran'),
+                  const SizedBox(height: 12),
+                  _chart(docs),
+                  const SizedBox(height: 20),
+                  _sectionTitle('Rincian Transaksi', '${docs.length} transaksi'),
+                  const SizedBox(height: 10),
+                  _transactionFilters(),
+                  const SizedBox(height: 10),
+                  if (docs.isEmpty)
+                    _stateMessage(Icons.receipt_long_outlined, 'Belum ada transaksi', 'Tambahkan pendapatan atau pengeluaran secara manual.')
+                  else
+                    ...docs.map(_transactionTile),
+                ],
+              ),
+            );
+          },
+        );
       }))
     ]);
+  }
+
+  Widget _adminHeader() {
+    return Container(
+      width: double.infinity,
+      color: primary,
+      padding: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.of(context).padding.top + 10,
+        16,
+        14,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(17),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                'assets/images/Logo_savora.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const Icon(
+                  Icons.store_rounded,
+                  size: 29,
+                  color: primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 13),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'SAVORA',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    letterSpacing: 1.2,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Row(
+                  children: [
+                    Icon(Icons.circle, color: Color(0xFFACD684), size: 8),
+                    SizedBox(width: 6),
+                    Text(
+                      'Admin Laba Rugi',
+                      style: TextStyle(
+                        color: Color(0xFFDCE9DF),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _pageHeader() => Container(color: Colors.white, padding: const EdgeInsets.fromLTRB(18, 17, 18, 15), child: Row(children: [Container(width: 42, height: 42, decoration: BoxDecoration(color: const Color(0xFFE1F0DE), borderRadius: BorderRadius.circular(13)), child: const Icon(Icons.account_balance_wallet_outlined, color: primary)), const SizedBox(width: 12), const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('Laba & Rugi', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: primary)), Text('Kelola laporan keuangan SAVORA', style: TextStyle(fontSize: 12, color: muted))])), IconButton(onPressed: () => _showTransactionForm(), icon: const Icon(Icons.add_circle, color: primary, size: 30), tooltip: 'Tambah transaksi') ]));
@@ -662,6 +817,93 @@ Future<void> _showTransactionForm({
   Widget _summaryCard(String title, double amount, Color color, IconData icon) => Container(padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFEAF0EA))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, color: color, size: 21), const SizedBox(height: 9), Text(title, style: const TextStyle(color: muted, fontSize: 11)), const SizedBox(height: 4), FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(_rupiah(amount), style: TextStyle(color: color, fontSize: 17, fontWeight: FontWeight.w800)))]));
 
   Widget _sectionTitle(String title, String trailing) => Row(children: [Expanded(child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: primary))), Text(trailing, style: const TextStyle(fontSize: 11, color: muted))]);
+
+
+  Widget _approvedWasteCard(
+    double totalLoss,
+    int recordCount, {
+    required bool isLoading,
+    String? errorMessage,
+  }) => Container(
+        padding: const EdgeInsets.all(15),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF8F0),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFF2E3D1)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFE9D2),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(
+                Icons.delete_outline_rounded,
+                color: Color(0xFFB66A2C),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Waste Disetujui Admin',
+                    style: TextStyle(
+                      color: primary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    errorMessage != null
+                        ? 'Data Waste belum dapat ditampilkan.'
+                        : isLoading
+                            ? 'Memuat data waste...'
+                            : '$recordCount laporan disetujui',
+                    style: TextStyle(
+                      color: errorMessage != null ? expenseColor : muted,
+                      fontSize: 11,
+                    ),
+                  ),
+                  if (errorMessage != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      errorMessage,
+                      style: const TextStyle(
+                        color: expenseColor,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Informasi saja — tidak ditambahkan ke pengeluaran agar tidak terhitung dua kali.',
+                    style: TextStyle(
+                      color: Color(0xFF9A704E),
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              errorMessage != null || isLoading ? '—' : _rupiah(totalLoss),
+              textAlign: TextAlign.end,
+              style: const TextStyle(
+                color: Color(0xFFB66A2C),
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ],
+        ),
+      );
 
   
     

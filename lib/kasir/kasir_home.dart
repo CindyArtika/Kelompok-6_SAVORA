@@ -7,6 +7,7 @@ import 'transaksi_kasir.dart';
 import 'menu_kasir.dart';
 import 'rekap_kasir.dart';
 import 'profile_kasir.dart';
+import 'notification_kasir.dart';
 
 class KasirHome extends StatefulWidget {
   const KasirHome({super.key});
@@ -152,38 +153,6 @@ class _KasirHomeState extends State<KasirHome> {
     );
   }
 
-  Future<void> _logout() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text(
-          'Konfirmasi Logout',
-          style: TextStyle(color: primary, fontWeight: FontWeight.w800),
-        ),
-        content: const Text('Apakah kamu yakin ingin keluar dari akun Kasir?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Batal', style: TextStyle(color: muted)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primary,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true) {
-      await FirebaseAuth.instance.signOut();
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -191,6 +160,7 @@ class _KasirHomeState extends State<KasirHome> {
       value: const SystemUiOverlayStyle(
         statusBarColor: primary,
         statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
       ),
       child: Scaffold(
       backgroundColor: background,
@@ -240,12 +210,9 @@ class _KasirHomeState extends State<KasirHome> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 18, 16, 22),
-      decoration: const BoxDecoration(
-        color: primary,
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(28),
-        ),
-      ),
+      // Header halaman Menu, Transaksi, dan Rekap mengikuti Owner:
+      // latar hijau rata tanpa radius di bagian bawah.
+      decoration: const BoxDecoration(color: primary),
       child: _buildHeaderRow(),
     );
   }
@@ -314,43 +281,84 @@ class _KasirHomeState extends State<KasirHome> {
             ],
           ),
         ),
-        _headerAction(
-          icon: Icons.person_outline_rounded,
-          tooltip: 'Profil Saya',
-          onPressed: _openProfile,
-        ),
+        // Notifikasi di sebelah kiri.
+        _buildNotificationButton(),
         const SizedBox(width: 8),
-        _headerAction(
-          icon: Icons.logout_rounded,
-          tooltip: 'Logout',
-          onPressed: _logout,
+        // Profil di sebelah kanan. Logout tersedia di halaman Profil.
+        GestureDetector(
+          onTap: _openProfile,
+          child: const CircleAvatar(
+            radius: 22,
+            backgroundColor: Color(0xFFACD684),
+            child: CircleAvatar(
+              radius: 19,
+              backgroundColor: Color(0xFFE1F0DE),
+              child: Icon(Icons.person, color: primary, size: 25),
+            ),
+          ),
         ),
       ],
     );
   }
 
-  Widget _headerAction({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onPressed,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.white.withValues(alpha: 0.14),
-        shape: const CircleBorder(),
-        child: InkWell(
-          onTap: onPressed,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 42,
-            height: 42,
-            child: Icon(icon, color: Colors.white, size: 21),
-          ),
-        ),
-      ),
+  void _openNotification() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const NotificationKasir()),
     );
   }
+
+  Widget _buildNotificationButton() {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('notifikasi_kasir')
+          .where('recipientRole', isEqualTo: 'kasir')
+          .snapshots(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? [];
+        final hasUnread = docs.any((doc) => doc.data()['isRead'] != true);
+
+        return Tooltip(
+          message: 'Notifikasi',
+          child: GestureDetector(
+            onTap: _openNotification,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.notifications_none_rounded,
+                    color: Colors.white,
+                    size: 25,
+                  ),
+                ),
+                if (hasUnread)
+                  Positioned(
+                    right: 1,
+                    top: 1,
+                    child: Container(
+                      width: 11,
+                      height: 11,
+                      decoration: const BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
 
   // ===================== DASHBOARD (STATE & DATA) =====================
 
