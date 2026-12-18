@@ -604,11 +604,18 @@ Future<void> _showTransactionForm({
         },
       );
     },
+
+  );
+
+  // Tunggu animasi bottom sheet selesai sebelum menghapus controller.
+  await Future<void>.delayed(
+    const Duration(milliseconds: 400),
   );
 
   amountController.dispose();
   descriptionController.dispose();
 }
+
 
 
   Widget _typeChoice(String value, String label, String selected, ValueChanged<String> onTap) {
@@ -1463,6 +1470,7 @@ Widget _chart(List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
       ],
     );
   }
+
 
   void _openReceiptImage(String imagePath) {
     showDialog<void>(
