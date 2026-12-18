@@ -13,9 +13,11 @@ import 'package:tubes_pemmob/admin/waste_monitoring_admin.dart';
 import 'pengadaan_admin.dart';
 
 class AdminHome extends StatefulWidget {
+  // Membuat halaman utama Admin.
   const AdminHome({super.key});
 
   @override
+  // Membuat state untuk mengelola halaman utama Admin.
   State<AdminHome> createState() => _AdminHomeState();
 }
 
@@ -60,13 +62,15 @@ class _AdminHomeState extends State<AdminHome> {
 
 
   @override
+  // Menjalankan inisialisasi dashboard saat halaman pertama kali dibuat.
   void initState() {
     super.initState();
     _initializeDashboard();
   }
 
-  // ================= INITIALIZATION =================
 
+
+  // Menyelesaikan proses loading awal dashboard.
   Future<void> _initializeDashboard() async {
     await Future.delayed(const Duration(milliseconds: 3000));
 
@@ -77,8 +81,9 @@ class _AdminHomeState extends State<AdminHome> {
     });
   }
 
-  // ================= NOTIFICATION =================
 
+
+  // Membuka halaman notifikasi Admin.
   Future<void> _openNotification() async {
     await Navigator.push(
       context,
@@ -92,6 +97,7 @@ class _AdminHomeState extends State<AdminHome> {
     setState(() {});
   }
 
+  // Mengubah halaman sesuai menu navigasi yang dipilih.
   void _changeTab(int index) {
     // Index 5 dipakai sebagai penanda dari notifikasi waste,
     // bukan sebagai tab navigasi utama.
@@ -106,6 +112,7 @@ class _AdminHomeState extends State<AdminHome> {
     });
   }
 
+  // Membuka halaman pemantauan laporan waste.
   void _openWasteMonitoring() {
     Navigator.push(
       context,
@@ -115,9 +122,10 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= BUILD =================
+ 
 
   @override
+  // Menyusun tampilan utama dan menentukan halaman yang ditampilkan.
   Widget build(BuildContext context) {
     if (_isLoading) {
       return const SavoraLoading(
@@ -170,6 +178,7 @@ class _AdminHomeState extends State<AdminHome> {
 
   // Header tetap untuk halaman Bahan dan Resep.
   // Diletakkan di luar area scroll agar tidak ikut bergeser.
+  // Menampilkan header khusus untuk halaman Bahan dan Resep.
   Widget _buildAdminPageHeader() {
     return Container(
       width: double.infinity,
@@ -241,8 +250,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= DASHBOARD =================
-
+  // Mengambil data stok, pesanan, dan pengeluaran dari Firestore untuk dashboard.
   Widget _buildDashboard() {
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: _stocksStream,
@@ -335,6 +343,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
+  // Menyusun seluruh konten dashboard setelah data berhasil dimuat.
   Widget _buildDashboardContent({
     required double stockValue,
     required int lowStockCount,
@@ -393,6 +402,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
+  // Menampilkan pesan ketika data dashboard gagal dimuat.
   Widget _buildDashboardError() {
     return Column(
       children: [
@@ -413,6 +423,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
+  // Memeriksa apakah tanggal data sama dengan tanggal hari ini.
   bool _isToday(dynamic value) {
     DateTime? date;
     if (value is Timestamp) date = value.toDate();
@@ -424,14 +435,17 @@ class _AdminHomeState extends State<AdminHome> {
         date.day == now.day;
   }
 
+  // Mengubah nilai menjadi double agar dapat digunakan dalam perhitungan.
   double _toDouble(dynamic value) {
     if (value is num) return value.toDouble();
     return double.tryParse(value?.toString() ?? '') ?? 0;
   }
 
+  // Mengubah jumlah stok menjadi teks tanpa angka desimal yang tidak diperlukan.
   String _formatQty(double value) =>
       value == value.roundToDouble() ? value.toInt().toString() : value.toStringAsFixed(1);
 
+  // Memformat angka menjadi tampilan mata uang Rupiah.
   String _formatRupiah(num value) {
     final number = value.round().abs().toString();
     final buffer = StringBuffer();
@@ -443,6 +457,7 @@ class _AdminHomeState extends State<AdminHome> {
     return '${value < 0 ? '- ' : ''}Rp ${buffer.toString()}';
   }
 
+  // Menentukan lokasi gambar aset berdasarkan nama bahan.
   String? _stockImage(String name) {
     final value = name.toLowerCase();
    
@@ -478,6 +493,7 @@ class _AdminHomeState extends State<AdminHome> {
     return null;
   }
 
+  // Menampilkan informasi ketika tidak ada stok yang perlu direstok.
   Widget _buildEmptyStockState() {
     return Container(
       width: double.infinity,
@@ -493,8 +509,8 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= HEADER =================
 
+  // Menampilkan header dashboard Admin beserta tombol notifikasi dan profil.
   Widget _buildHeader() {
     return Container(
       width: double.infinity,
@@ -616,6 +632,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
+  // Membuat ikon header dan indikator notifikasi jika ada pesan belum dibaca.
   Widget _headerIcon(IconData icon, {bool showDot = false}) {
     return Stack(
       children: [
@@ -645,8 +662,9 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= GREETING =================
+  
 
+  // Menampilkan sapaan Admin pada bagian atas dashboard.
   Widget _buildGreeting() {
     return SizedBox(
       height: 220,
@@ -723,8 +741,8 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= SUMMARY =================
 
+  // Menyusun ringkasan valuasi stok, kebutuhan restok, dan pengeluaran.
   Widget _buildSummary({
     required double stockValue,
     required int lowStockCount,
@@ -768,6 +786,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
+  // Membuat satu kartu ringkasan dengan ikon, judul, dan nilai.
   Widget _summaryCard({
     required IconData icon,
     required Color iconColor,
@@ -838,8 +857,8 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= CRITICAL STOCK =================
 
+  // Menampilkan daftar singkat bahan yang berada pada kondisi stok kritis.
   Widget _buildCriticalStock(List<Map<String, dynamic>> criticalStocks) {
     final names = criticalStocks
         .take(3)
@@ -910,6 +929,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
+  // Membuat judul bagian beserta tombol aksi di sisi kanan.
   Widget _buildSectionTitle(
     String title,
     String action, {
@@ -947,8 +967,8 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= STOCK CARD =================
 
+  // Menampilkan informasi stok bahan, batas minimum, dan indikator persentase.
   Widget _buildStockCard(Map<String, dynamic> bahan) {
     final double persen = bahan['persen'] as double;
 
@@ -1066,8 +1086,9 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= PROFIT CARD =================
 
+
+  // Menampilkan selisih pemasukan dan pengeluaran hari ini.
   Widget _buildProfitCard(double profitToday) {
     return Container(
       padding: const EdgeInsets.all(18),
@@ -1137,8 +1158,9 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= QUICK ACTIONS =================
 
+
+  // Menyusun tombol pintasan ke fitur opname, resep, pengadaan, dan waste.
   Widget _buildQuickActions() {
     return Row(
       children: [
@@ -1185,6 +1207,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
+  // Membuat satu tombol pintasan dengan ikon dan label.
   Widget _quickAction({
     required IconData icon,
     required String label,
@@ -1225,8 +1248,8 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= NAVBAR PILL SOLID + ACTIVE ICON =================
 
+  // Menyusun navigasi bawah dan mengatur perpindahan tab dengan gestur geser.
   Widget _buildBottomNavigation() {
     return SafeArea(
       top: false,
@@ -1300,6 +1323,7 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
+  // Membuat satu item menu pada navigasi bawah.
   Widget _buildNavItem(int index) {
     final bool isSelected = _selectedIndex == index;
 
@@ -1337,8 +1361,8 @@ class _AdminHomeState extends State<AdminHome> {
     );
   }
 
-  // ================= OTHER PAGES =================
 
+  // Menampilkan halaman alternatif untuk menu yang belum memiliki tampilan khusus.
   Widget _buildOtherPage() {
   return Column(
     children: [
@@ -1390,7 +1414,7 @@ class _AdminHomeState extends State<AdminHome> {
   );
 }
 
-  // ================= SNACKBAR =================
+  
 
 }
 
@@ -1402,6 +1426,7 @@ class _NotchedNavPainter extends CustomPainter {
   _NotchedNavPainter({required this.selectedCenter, required this.color});
 
   @override
+  // Menggambar latar navigasi bawah beserta lekukan untuk ikon menu aktif.
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
       ..color = color
@@ -1445,6 +1470,7 @@ class _NotchedNavPainter extends CustomPainter {
   }
 
   @override
+  // Memeriksa apakah CustomPainter perlu menggambar ulang setelah posisi atau warna berubah.
   bool shouldRepaint(covariant _NotchedNavPainter oldDelegate) {
     return oldDelegate.selectedCenter != selectedCenter ||
         oldDelegate.color != color;

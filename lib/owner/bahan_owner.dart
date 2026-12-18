@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:tubes_pemmob/services/firestore_services.dart';
 
+// BAHAN OWNER PAGE
 class BahanOwnerPage extends StatefulWidget {
   const BahanOwnerPage({super.key});
 
@@ -11,6 +12,7 @@ class BahanOwnerPage extends StatefulWidget {
   State<BahanOwnerPage> createState() => _BahanOwnerPageState();
 }
 
+// STATE BAHAN OWNER PAGE
 class _BahanOwnerPageState extends State<BahanOwnerPage> {
   static const Color primary = Color(0xFF143C2D);
   static const Color background = Color(0xFFF3F8F4);
@@ -34,12 +36,14 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
   String _selectedKategori = 'Semua';
   bool _sedangMemuat = true;
 
+  // Menjalankan proses awal saat halaman pertama kali dibuat
   @override
   void initState() {
     super.initState();
     _dengarkanDataBahan();
   }
 
+  // Mendengarkan perubahan data bahan dari Firestore
   void _dengarkanDataBahan() {
     _bahanSubscription = _firestoreService.streamBahan().listen(
       (snapshot) {
@@ -72,6 +76,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     );
   }
 
+  // Melepaskan subscription dan controller agar tidak memakai memori setelah halaman ditutup
   @override
   void dispose() {
     _bahanSubscription?.cancel();
@@ -88,6 +93,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     return value.toStringAsFixed(1).replaceAll('.', ',');
   }
 
+  // Mengubah angka menjadi format rupiah
   String _formatRupiah(num value) {
     final angka = value.round().toString();
     final buffer = StringBuffer();
@@ -136,6 +142,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     return harga.toDouble() * stok.toDouble();
   }
 
+  // MENGAMBIL TANGGAL PEMBARUAN TERAKHIR DARI DATA BAHAN
   DateTime? _tanggalPembaruan(Map<String, dynamic> item) {
     final value = item['updatedAt'] ?? item['createdAt'];
     if (value == null) return null;
@@ -147,6 +154,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     }
   }
 
+  // Mengubah waktu pembaruan menjadi teks tanggal dan jam
   String _formatTanggalPembaruan(Map<String, dynamic> item) {
     final tanggal = _tanggalPembaruan(item);
     if (tanggal == null) return 'Belum tersedia';
@@ -159,6 +167,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
   }
 
   // NILAI STOK
+  // Mengambil nilai angka dari field stok atau harga; jika kosong, hasilnya nol.
   double _nilaiStok(Map<String, dynamic> item, String key) {
     return (item[key] as num?)?.toDouble() ?? 0;
   }
@@ -172,10 +181,12 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     return _nilaiStok(item, 'minimum') * 0.5;
   }
 
+  // Status stok krisis
   bool _stokKrisis(Map<String, dynamic> item) {
     return _nilaiStok(item, 'stok') <= _batasKritis(item);
   }
 
+  // Status stok menipis
   bool _stokMenipis(Map<String, dynamic> item) {
     final stok = _nilaiStok(item, 'stok');
     final kritis = _batasKritis(item);
@@ -183,12 +194,13 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     return stok > kritis && stok <= minimum;
   }
 
+  // Status stok aman
   bool _stokAman(Map<String, dynamic> item) {
     return _nilaiStok(item, 'stok') > _nilaiStok(item, 'minimum');
   }
 
   // Data dasar untuk hitungan status mengikuti kategori yang dipilih.
-  // Kata kunci pencarian sengaja tidak memengaruhi angka pada chip.
+  // Mengambil daftar bahan yang sesuai dengan kategori yang sedang dipilih.
   List<Map<String, dynamic>> get _bahanSesuaiKategori {
     if (_selectedKategori == 'Semua') return _bahan;
 
@@ -200,12 +212,16 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     }).toList();
   }
 
+  // jumlah bahan dengan status krisi
   int get _jumlahKrisis => _bahanSesuaiKategori.where(_stokKrisis).length;
 
+  // jumlah bahan dengan status menipis
   int get _jumlahMenipis => _bahanSesuaiKategori.where(_stokMenipis).length;
 
+  // jumlah bahan dengan status aman
   int get _jumlahAman => _bahanSesuaiKategori.where(_stokAman).length;
 
+  // Daftar kategori bahan yang tersedia, diambil dari data bahan yang ada.
   List<String> get _daftarKategori {
     final kategori =
         _bahan
@@ -284,6 +300,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     }).toList();
   }
 
+  // Mengubah status filter yang dipilih
   void _selectFilter(String filter) {
     setState(() {
       _selectedFilter = filter;
@@ -345,6 +362,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
   }
 
   // HEADER BAHAN
+  // Judul dan gambar di page bahan
   Widget _buildHero() {
     return SizedBox(
       height: 145,
@@ -479,6 +497,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     );
   }
 
+  // Membangun satu kartu ringkasan yang berisi ikon, judul, dan nilai
   Widget _summaryCard({
     required IconData icon,
     required String title,
@@ -763,7 +782,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     );
   }
 
-  // FILTER STOK
+  // FILTER STOK BAHAN
   Widget _buildFilters() {
     final filters = [
       ('Semua', _bahanSesuaiKategori.length),
@@ -932,6 +951,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
   }
 
   // CARD BAHAN OWNER
+  // Membangun kartu bahan yang menampilkan informasi stok, status, dan gambar bahan.
   Widget _buildBahanCard(Map<String, dynamic> item) {
     final stok = _nilaiStok(item, 'stok');
     final minimum = _nilaiStok(item, 'minimum');
@@ -1215,6 +1235,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     );
   }
 
+  // Membangun baris informasi detail dengan ikon, label, dan nilai.
   Widget _detailInfo(String label, String value, IconData icon) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1257,7 +1278,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
     );
   }
 
-  // EMPTY STATE
+  // EMPTY STATE ( g ad abahan yg cocok)
   Widget _buildEmptyState() {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 20),
@@ -1294,6 +1315,7 @@ class _BahanOwnerPageState extends State<BahanOwnerPage> {
   }
 }
 
+// Halaman untuk menampilkan semua bahan yang perlu perhatian, dengan opsi filter kategori.
 class _SemuaBahanPerhatianPage extends StatefulWidget {
   const _SemuaBahanPerhatianPage({
     required this.bahan,
@@ -1315,7 +1337,8 @@ class _SemuaBahanPerhatianPageState extends State<_SemuaBahanPerhatianPage> {
   static const Color line = Color(0xFFE5ECE7);
 
   String _selectedCategory = 'Semua';
-
+  
+  // Mengambil kategori yang tersedia untuk filter pada halaman daftar perhatian.
   List<String> get _categories {
     final categories =
         widget.bahan

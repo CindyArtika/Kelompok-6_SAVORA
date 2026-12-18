@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'dart:io';
 import 'dart:async';
+
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:tubes_pemmob/services/firestore_services.dart';
 
+// Halaman Admin untuk mengelola data bahan baku, termasuk menambah, mengedit, dan menghapus bahan.
 class BahanAdmin extends StatefulWidget {
   const BahanAdmin({super.key});
 
@@ -24,9 +27,9 @@ class _BahanAdminState extends State<BahanAdmin> {
   static const Color safe = Color(0xFF27833D);
   static const Color safeBg = Color(0xFFE5F5E2);
 
-  final TextEditingController _searchController =
-      TextEditingController();
+  final TextEditingController _searchController = TextEditingController();
 
+  // Pencarian dan Filter Kategori Bahan
   String _searchQuery = '';
   String _selectedFilter = 'Semua';
   String _selectedCategory = 'Semua';
@@ -36,13 +39,14 @@ class _BahanAdminState extends State<BahanAdmin> {
   StreamSubscription? _bahanSubscription;
   bool _sedangMemuat = true;
 
+  // Mengambil data dari firestore
   @override
   void initState() {
     super.initState();
     _dengarkanDataBahan();
   }
 
-  
+  // Mendengarkan perubahan data bahan dari Firestore secara real-time
   void _dengarkanDataBahan() {
     _bahanSubscription = _firestoreService.streamBahan().listen(
       (snapshot) {
@@ -51,12 +55,14 @@ class _BahanAdminState extends State<BahanAdmin> {
         setState(() {
           _bahan
             ..clear()
-            ..addAll(snapshot.docs.map((doc) {
-              return {
-                ..._firestoreService.konversiDataBahan(doc.data()),
-                'id': doc.id,
-              };
-            }));
+            ..addAll(
+              snapshot.docs.map((doc) {
+                return {
+                  ..._firestoreService.konversiDataBahan(doc.data()),
+                  'id': doc.id,
+                };
+              }),
+            );
 
           _sedangMemuat = false;
         });
@@ -77,6 +83,7 @@ class _BahanAdminState extends State<BahanAdmin> {
 
   final List<Map<String, dynamic>> _bahan = [];
 
+  // Membersihkan agar tidak memakai memori setelah ditutup
   @override
   void dispose() {
     _bahanSubscription?.cancel();
@@ -85,45 +92,47 @@ class _BahanAdminState extends State<BahanAdmin> {
   }
 
   // MENGHITUNG STATUS STOK
+  // Mengambil nilai angka dari field sok atau harga, jika tidak ada atau bukan angka, hasilnya 0.
   double _nilaiStok(Map<String, dynamic> item, String key) {
     return (item[key] as num?)?.toDouble() ?? 0;
   }
+
   // LABEL HARGA BERDASARKAN SATUAN BAHAN
-// LABEL HARGA BERDASARKAN SATUAN BAHAN
-String _labelHargaBahan(String? satuan) {
-  switch ((satuan ?? '').trim().toLowerCase()) {
-    case 'botol':
-      return 'Harga per Botol';
-    case 'pack':
-      return 'Harga per Pack';
-    case 'kg':
-    case 'kilo':
-    case 'kilogram':
-      return 'Harga per Kg';
-    case 'pcs':
-      return 'Harga per Pcs';
-    case 'gram':
-      return 'Harga per 250 Gram';
-    case 'roll':
-      return 'Harga per Roll';
-    case 'box':
-      return 'Harga per Box';
-    case 'set':
-      return 'Harga per Set';
-    case 'kaleng':
-      return 'Harga per Kaleng';
-    case 'liter':
-      return 'Harga per Liter';
-    case 'sachet':
-      return 'Harga per Sachet';
-    case 'kotak':
-      return 'Harga per Kotak';
-    case 'karton':
-      return 'Harga per Karton';
-    default:
-      return 'Harga Satuan';
+  String _labelHargaBahan(String? satuan) {
+    switch ((satuan ?? '').trim().toLowerCase()) {
+      case 'botol':
+        return 'Harga per Botol';
+      case 'pack':
+        return 'Harga per Pack';
+      case 'kg':
+      case 'kilo':
+      case 'kilogram':
+        return 'Harga per Kg';
+      case 'pcs':
+        return 'Harga per Pcs';
+      case 'gram':
+        return 'Harga per 250 Gram';
+      case 'roll':
+        return 'Harga per Roll';
+      case 'box':
+        return 'Harga per Box';
+      case 'set':
+        return 'Harga per Set';
+      case 'kaleng':
+        return 'Harga per Kaleng';
+      case 'liter':
+        return 'Harga per Liter';
+      case 'sachet':
+        return 'Harga per Sachet';
+      case 'kotak':
+        return 'Harga per Kotak';
+      case 'karton':
+        return 'Harga per Karton';
+      default:
+        return 'Harga Satuan';
+    }
   }
-}
+
   // Batas kritis mengikuti aturan Owner: 50% dari batas minimum.
   // Jika criticalThreshold tersedia dan lebih dari 0, gunakan nilai Firestore.
   double _batasKritis(Map<String, dynamic> item) {
@@ -134,10 +143,12 @@ String _labelHargaBahan(String? satuan) {
     return _nilaiStok(item, 'minimum') * 0.5;
   }
 
+  // Memeriksa stok kritis
   bool _stokKrisis(Map<String, dynamic> item) {
     return _nilaiStok(item, 'stok') <= _batasKritis(item);
   }
 
+  // Memeriksa stok menipis
   bool _stokMenipis(Map<String, dynamic> item) {
     final stok = _nilaiStok(item, 'stok');
     final kritis = _batasKritis(item);
@@ -145,30 +156,26 @@ String _labelHargaBahan(String? satuan) {
     return stok > kritis && stok <= minimum;
   }
 
+  // Memeriksa stok aman
   bool _stokAman(Map<String, dynamic> item) {
-    return _nilaiStok(item, 'stok') >
-        _nilaiStok(item, 'minimum');
+    return _nilaiStok(item, 'stok') > _nilaiStok(item, 'minimum');
   }
 
-  int get _jumlahKrisis =>
-      _bahan.where(_stokKrisis).length;
+  int get _jumlahKrisis => _bahan.where(_stokKrisis).length;
 
-  int get _jumlahMenipis =>
-      _bahan.where(_stokMenipis).length;
+  int get _jumlahMenipis => _bahan.where(_stokMenipis).length;
 
-  int get _jumlahAman =>
-      _bahan.where(_stokAman).length;
+  int get _jumlahAman => _bahan.where(_stokAman).length;
 
-  // DATA BAHAN BERDASARKAN KATEGORI TERPILIH.
+  // DATA BAHAN BERDASARKAN KATEGORI STOK BAHAN TERPILIH.
   // Hitungan chip status mengikuti kategori, bukan seluruh koleksi.
   List<Map<String, dynamic>> get _bahanSesuaiKategori {
     if (_selectedCategory == 'Semua') return _bahan;
 
     return _bahan.where((item) {
-      final kategoriItem =
-          (item['kategoriUtama'] ?? item['kategori'] ?? '')
-              .toString()
-              .trim();
+      final kategoriItem = (item['kategoriUtama'] ?? item['kategori'] ?? '')
+          .toString()
+          .trim();
       return kategoriItem == _selectedCategory;
     }).toList();
   }
@@ -179,17 +186,17 @@ String _labelHargaBahan(String? satuan) {
   int get _jumlahMenipisKategori =>
       _bahanSesuaiKategori.where(_stokMenipis).length;
 
-  int get _jumlahAmanKategori =>
-      _bahanSesuaiKategori.where(_stokAman).length;
+  int get _jumlahAmanKategori => _bahanSesuaiKategori.where(_stokAman).length;
 
-  // PENCARIAN DAN FILTER BAHAN
+  // PENCARIAN DAN FILTER KATEGORI BAHAN
   List<Map<String, dynamic>> get _filteredBahan {
     return _bahan.where((item) {
       final nama = item['nama'].toString().toLowerCase();
       final kategori = item['kategori'].toString().toLowerCase();
 
-      final kategoriUtama =
-          (item['kategoriUtama'] ?? '').toString().toLowerCase();
+      final kategoriUtama = (item['kategoriUtama'] ?? '')
+          .toString()
+          .toLowerCase();
 
       final query = _searchQuery.toLowerCase();
 
@@ -202,15 +209,15 @@ String _labelHargaBahan(String? satuan) {
       final menipis = _stokMenipis(item);
       final aman = _stokAman(item);
 
-      final kategoriItem =
-          (item['kategoriUtama'] ?? item['kategori'] ?? '')
-              .toString()
-              .trim();
+      final kategoriItem = (item['kategoriUtama'] ?? item['kategori'] ?? '')
+          .toString()
+          .trim();
 
-      final cocokKategori = _selectedCategory == 'Semua' ||
-          kategoriItem == _selectedCategory;
+      final cocokKategori =
+          _selectedCategory == 'Semua' || kategoriItem == _selectedCategory;
 
-      final cocokFilter = _selectedFilter == 'Semua' ||
+      final cocokFilter =
+          _selectedFilter == 'Semua' ||
           (_selectedFilter == 'Krisis' && krisis) ||
           (_selectedFilter == 'Menipis' && menipis) ||
           (_selectedFilter == 'Aman' && aman);
@@ -229,6 +236,8 @@ String _labelHargaBahan(String? satuan) {
     );
   }
 
+  // MENGATUR PROSES TAMBAH atau EDIT BAHAN
+  // Mengatur proses pembukaan formulir, menentukan data akan ditambah atau diperbarui
   Future<void> _showBahanForm({
     NavigatorState? navigator,
     Map<String, dynamic>? item,
@@ -236,14 +245,12 @@ String _labelHargaBahan(String? satuan) {
   }) async {
     // Navigator ditangkap saat widget masih aktif agar tidak perlu
     // mengakses State.context setelah PopupMenuButton ditutup.
-    final activeNavigator = navigator ??
-        (mounted ? Navigator.of(context) : null);
+    final activeNavigator =
+        navigator ?? (mounted ? Navigator.of(context) : null);
     if (activeNavigator == null) return;
 
     final result = await activeNavigator.push<Map<String, dynamic>>(
-      MaterialPageRoute(
-        builder: (_) => FormBahanPage(item: item),
-      ),
+      MaterialPageRoute(builder: (_) => FormBahanPage(item: item)),
     );
 
     if (result == null || !mounted) return;
@@ -258,7 +265,7 @@ String _labelHargaBahan(String? satuan) {
         if (!mounted) return;
         _showMessage('Bahan berhasil ditambahkan.');
       } else {
-        // Perbarui dokumen bahan yang sudah ada
+        // Update bahan yang sudah ada
         await _firestoreService.updateBahan(id, result);
 
         if (!mounted) return;
@@ -276,11 +283,8 @@ String _labelHargaBahan(String? satuan) {
     }
   }
 
-
-  // DIALOG TAMBAH STOK BAHAN
-  Future<void> _showTambahStokDialog(
-    Map<String, dynamic> item,
-  ) async {
+  // TAMBAH STOK BAHAN
+  Future<void> _showTambahStokDialog(Map<String, dynamic> item) async {
     final jumlahController = TextEditingController();
     final catatanController = TextEditingController();
 
@@ -302,10 +306,7 @@ String _labelHargaBahan(String? satuan) {
           ),
           title: const Text(
             'Tambah Stok Bahan',
-            style: TextStyle(
-              color: primary,
-              fontWeight: FontWeight.w900,
-            ),
+            style: TextStyle(color: primary, fontWeight: FontWeight.w900),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -323,24 +324,17 @@ String _labelHargaBahan(String? satuan) {
                 Text(
                   'Stok saat ini: '
                   '${_formatNumber((item['stok'] as num?) ?? 0)} $satuan',
-                  style: const TextStyle(
-                    color: muted,
-                    fontSize: 12,
-                  ),
+                  style: const TextStyle(color: muted, fontSize: 12),
                 ),
                 const SizedBox(height: 18),
                 const Text(
                   'Jumlah stok masuk',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                 ),
                 const SizedBox(height: 7),
                 TextField(
                   controller: jumlahController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(
+                  keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
                   decoration: InputDecoration(
@@ -354,10 +348,7 @@ String _labelHargaBahan(String? satuan) {
                 const SizedBox(height: 14),
                 const Text(
                   'Catatan (opsional)',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                 ),
                 const SizedBox(height: 7),
                 TextField(
@@ -378,10 +369,7 @@ String _labelHargaBahan(String? satuan) {
               onPressed: () {
                 Navigator.pop(dialogContext);
               },
-              child: const Text(
-                'Batal',
-                style: TextStyle(color: muted),
-              ),
+              child: const Text('Batal', style: TextStyle(color: muted)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -396,9 +384,7 @@ String _labelHargaBahan(String? satuan) {
                 if (jumlah == null || jumlah <= 0) {
                   ScaffoldMessenger.of(dialogContext).showSnackBar(
                     const SnackBar(
-                      content: Text(
-                        'Masukkan jumlah stok yang valid.',
-                      ),
+                      content: Text('Masukkan jumlah stok yang valid.'),
                     ),
                   );
                   return;
@@ -432,9 +418,7 @@ String _labelHargaBahan(String? satuan) {
 
       if (!mounted) return;
 
-      _showMessage(
-        'Stok $nama berhasil ditambahkan.',
-      );
+      _showMessage('Stok $nama berhasil ditambahkan.');
     } catch (e, stackTrace) {
       debugPrint('GAGAL MENAMBAH STOK: $e');
       debugPrint('STACK TRACE: $stackTrace');
@@ -445,6 +429,7 @@ String _labelHargaBahan(String? satuan) {
     }
   }
 
+  // Delete Bahan
   Future<void> _deleteBahan(int index) async {
     final item = _bahan[index];
     final name = item['nama'];
@@ -458,20 +443,13 @@ String _labelHargaBahan(String? satuan) {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: const Text('Hapus Bahan?'),
-        content: Text(
-          'Apakah kamu yakin ingin menghapus "$name"?',
-        ),
+        content: Text('Apakah kamu yakin ingin menghapus "$name"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text(
-              'Batal',
-              style: TextStyle(color: muted),
-            ),
+            child: const Text('Batal', style: TextStyle(color: muted)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -500,12 +478,14 @@ String _labelHargaBahan(String? satuan) {
     }
   }
 
+  // Mengubah status filter yang dipilih pengguna
   void _selectFilter(String filter) {
     setState(() {
       _selectedFilter = filter;
     });
   }
-    @override
+
+  @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
@@ -545,7 +525,9 @@ String _labelHargaBahan(String? satuan) {
                             const Padding(
                               padding: EdgeInsets.all(30),
                               child: Center(
-                                child: CircularProgressIndicator(color: primary),
+                                child: CircularProgressIndicator(
+                                  color: primary,
+                                ),
                               ),
                             )
                           else if (_filteredBahan.isEmpty)
@@ -587,92 +569,87 @@ String _labelHargaBahan(String? satuan) {
     );
   }
 
-  // Header utama Admin, termasuk area status bar (jam, sinyal, Wi-Fi, baterai).
-
-
+  // Header utama Admin, termasuk area status bar (jam, sinyal, Wi-Fi, baterai)
   // HEADER BAHAN
-    Widget _buildHero() {
-      return SizedBox(
-        height: 145,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Gambar bahan di sisi kanan dengan tepian yang memudar
-            Positioned(
-              right: -18,
-              top: -15,
-              bottom: -5,
-              width: 205,
-              child: ShaderMask(
-                shaderCallback: (bounds) {
-                  return const RadialGradient(
-                    center: Alignment(0.45, 0.45),
-                    radius: 0.85,
-                    colors: [
-                      Colors.black,
-                      Colors.black,
-                      Colors.transparent,
-                    ],
-                    stops: [0.0, 0.58, 1.0],
-                  ).createShader(bounds);
+  // Judul dan gambar di halaman bahan
+  Widget _buildHero() {
+    return SizedBox(
+      height: 145,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Gambar bahan di sisi kanan dengan tepian yang memudar
+          Positioned(
+            right: -18,
+            top: -15,
+            bottom: -5,
+            width: 205,
+            child: ShaderMask(
+              shaderCallback: (bounds) {
+                return const RadialGradient(
+                  center: Alignment(0.45, 0.45),
+                  radius: 0.85,
+                  colors: [Colors.black, Colors.black, Colors.transparent],
+                  stops: [0.0, 0.58, 1.0],
+                ).createShader(bounds);
+              },
+              blendMode: BlendMode.dstIn,
+              child: Image.asset(
+                'assets/images/bahan/header_bahan.png',
+                fit: BoxFit.contain,
+                alignment: Alignment.centerRight,
+                errorBuilder: (context, error, stackTrace) {
+                  return const SizedBox.shrink();
                 },
-                blendMode: BlendMode.dstIn,
-                child: Image.asset(
-                  'assets/images/bahan/header_bahan.png',
-                  fit: BoxFit.contain,
-                  alignment: Alignment.centerRight,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const SizedBox.shrink();
-                  },
+              ),
+            ),
+          ),
+
+          // Tulisan header dinaikkan
+          Positioned(
+            left: 0,
+            top: 5,
+            right: 115,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Bahan',
+                  style: TextStyle(
+                    color: primary,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -1,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 5),
+                const Text(
+                  'Kelola persediaan bahan baku SAVORA\n'
+                  'dengan mudah dan terstruktur.',
+                  style: TextStyle(
+                    color: Color(0xFF58645D),
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Container(
+                  width: 62,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF83C45E),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
 
-            // Tulisan header dinaikkan
-            Positioned(
-              left: 0,
-              top: 5,
-              right: 115,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Bahan',
-                    style: TextStyle(
-                      color: primary,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -1,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  const Text(
-                    'Kelola persediaan bahan baku SAVORA\n'
-                    'dengan mudah dan terstruktur.',
-                    style: TextStyle(
-                      color: Color(0xFF58645D),
-                      fontSize: 12,
-                      height: 1.35,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  Container(
-                    width: 62,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF83C45E),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-  // RINGKASAN STOK
+  // RINGKASAN STOK(Krisis, Menipis, Aman) DAN TOTAL BAHAN
   Widget _buildSummary() {
     return Row(
       children: [
@@ -738,17 +715,12 @@ String _labelHargaBahan(String? satuan) {
     required Color cardBg,
   }) {
     return Container(
-      constraints: const BoxConstraints(
-        minHeight: 104,
-      ),
+      constraints: const BoxConstraints(minHeight: 104),
       padding: const EdgeInsets.fromLTRB(11, 10, 8, 9),
       decoration: BoxDecoration(
         color: cardBg,
         borderRadius: BorderRadius.circular(23),
-        border: Border.all(
-          color: Colors.white,
-          width: 2,
-        ),
+        border: Border.all(color: Colors.white, width: 2),
         boxShadow: [
           BoxShadow(
             color: primary.withValues(alpha: 0.07),
@@ -763,15 +735,8 @@ String _labelHargaBahan(String? satuan) {
           Container(
             width: 34,
             height: 34,
-            decoration: BoxDecoration(
-              color: iconBg,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              icon,
-              color: iconColor,
-              size: 21,
-            ),
+            decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+            child: Icon(icon, color: iconColor, size: 21),
           ),
 
           const SizedBox(height: 6),
@@ -820,6 +785,7 @@ String _labelHargaBahan(String? satuan) {
     return hasil;
   }
 
+  // BAHAN PERLU PERHATIAN - menampilkan 3 bahan teratas, jika lebih dari 3, ada tombol "Lihat Semua".
   Widget _buildAttentionSection() {
     final semua = _bahanPerluPerhatian;
 
@@ -870,10 +836,7 @@ String _labelHargaBahan(String? satuan) {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 5,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFFE7C5),
                   borderRadius: BorderRadius.circular(20),
@@ -890,12 +853,14 @@ String _labelHargaBahan(String? satuan) {
             ],
           ),
           const SizedBox(height: 12),
-          ...semua.take(3).map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: _buildAttentionCard(item),
-            ),
-          ),
+          ...semua
+              .take(3)
+              .map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: _buildAttentionCard(item),
+                ),
+              ),
           if (semua.length > 3)
             Center(
               child: TextButton.icon(
@@ -905,12 +870,11 @@ String _labelHargaBahan(String? satuan) {
                     MaterialPageRoute(
                       builder: (_) => _SemuaBahanPerhatianAdminPage(
                         bahan: semua,
-                        itemBuilder: (cardContext, item) =>
-                            _buildBahanCard(
-                              item,
-                              _bahan.indexOf(item),
-                              cardContext: cardContext,
-                            ),
+                        itemBuilder: (cardContext, item) => _buildBahanCard(
+                          item,
+                          _bahan.indexOf(item),
+                          cardContext: cardContext,
+                        ),
                       ),
                     ),
                   );
@@ -935,6 +899,7 @@ String _labelHargaBahan(String? satuan) {
     );
   }
 
+  // KARTU BAHAN PERLU PERHATIAN
   Widget _buildAttentionCard(Map<String, dynamic> item) {
     final stok = _nilaiStok(item, 'stok');
     final minimum = _nilaiStok(item, 'minimum');
@@ -943,8 +908,7 @@ String _labelHargaBahan(String? satuan) {
     final satuan = item['satuan']?.toString() ?? '';
     final imagePath = item['gambar']?.toString() ?? '';
     final target = minimum * 2;
-    final progress =
-        target <= 0 ? 0.0 : (stok / target).clamp(0.0, 1.0);
+    final progress = target <= 0 ? 0.0 : (stok / target).clamp(0.0, 1.0);
 
     return Container(
       padding: const EdgeInsets.all(10),
@@ -965,16 +929,16 @@ String _labelHargaBahan(String? satuan) {
                   child: imagePath.isEmpty
                       ? _imageFallback()
                       : imagePath.startsWith('assets/')
-                          ? Image.asset(
-                              imagePath,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _imageFallback(),
-                            )
-                          : Image.file(
-                              File(imagePath),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _imageFallback(),
-                            ),
+                      ? Image.asset(
+                          imagePath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _imageFallback(),
+                        )
+                      : Image.file(
+                          File(imagePath),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _imageFallback(),
+                        ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1010,9 +974,7 @@ String _labelHargaBahan(String? satuan) {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: krisis
-                                ? const Color(0xFFFDE8E7)
-                                : warningBg,
+                            color: krisis ? const Color(0xFFFDE8E7) : warningBg,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -1030,10 +992,7 @@ String _labelHargaBahan(String? satuan) {
                             'Minimum: ${_formatNumber(minimum)} $satuan',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: muted,
-                              fontSize: 9,
-                            ),
+                            style: const TextStyle(color: muted, fontSize: 9),
                           ),
                         ),
                       ],
@@ -1086,15 +1045,17 @@ String _labelHargaBahan(String? satuan) {
 
   // KATEGORI BAHAN YANG TERSEDIA DI FIRESTORE
   List<String> get _kategoriBahan {
-    final kategori = _bahan
-        .map((item) =>
-            (item['kategoriUtama'] ?? item['kategori'] ?? '')
-                .toString()
-                .trim())
-        .where((nama) => nama.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final kategori =
+        _bahan
+            .map(
+              (item) => (item['kategoriUtama'] ?? item['kategori'] ?? '')
+                  .toString()
+                  .trim(),
+            )
+            .where((nama) => nama.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
 
     return ['Semua', ...kategori];
   }
@@ -1111,11 +1072,7 @@ String _labelHargaBahan(String? satuan) {
       child: Row(
         children: [
           const SizedBox(width: 12),
-          const Icon(
-            Icons.search_rounded,
-            color: primary,
-            size: 20,
-          ),
+          const Icon(Icons.search_rounded, color: primary, size: 20),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
@@ -1125,10 +1082,7 @@ String _labelHargaBahan(String? satuan) {
                   _searchQuery = value;
                 });
               },
-              style: const TextStyle(
-                color: textColor,
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: textColor, fontSize: 12),
               decoration: InputDecoration(
                 isDense: true,
                 hintText: 'Cari nama bahan...',
@@ -1162,11 +1116,7 @@ String _labelHargaBahan(String? satuan) {
               ),
             ),
           ),
-          Container(
-            width: 1,
-            height: 27,
-            color: line,
-          ),
+          Container(width: 1, height: 27, color: line),
           PopupMenuButton<String>(
             tooltip: 'Filter kategori',
             onSelected: (kategori) {
@@ -1187,8 +1137,9 @@ String _labelHargaBahan(String? satuan) {
                           style: TextStyle(
                             color: selected ? primary : textColor,
                             fontSize: 12,
-                            fontWeight:
-                                selected ? FontWeight.w800 : FontWeight.w500,
+                            fontWeight: selected
+                                ? FontWeight.w800
+                                : FontWeight.w500,
                           ),
                         ),
                       ),
@@ -1262,9 +1213,7 @@ String _labelHargaBahan(String? satuan) {
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
-              label: Text(
-                '${entry.$1} (${entry.$2})',
-              ),
+              label: Text('${entry.$1} (${entry.$2})'),
               selected: selected,
               onSelected: (_) {
                 _selectFilter(entry.$1);
@@ -1272,32 +1221,26 @@ String _labelHargaBahan(String? satuan) {
               selectedColor: primary,
               backgroundColor: Colors.white,
               labelStyle: TextStyle(
-                color: selected
-                    ? Colors.white
-                    : const Color(0xFF58645D),
+                color: selected ? Colors.white : const Color(0xFF58645D),
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
               ),
               side: BorderSide(
-                color: selected
-                    ? primary
-                    : const Color(0xFFDDE6DF),
+                color: selected ? primary : const Color(0xFFDDE6DF),
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(24),
               ),
               showCheckmark: false,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 9,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             ),
           );
         }).toList(),
       ),
     );
   }
-    // CARD SETIAP BAHAN
+
+  // CARD SETIAP BAHAN (informasi bahan)
   Widget _buildBahanCard(
     Map<String, dynamic> item,
     int index, {
@@ -1315,29 +1258,26 @@ String _labelHargaBahan(String? satuan) {
     final statusText = krisis
         ? 'Stok krisis'
         : menipis
-            ? 'Stok menipis'
-            : 'Stok aman';
+        ? 'Stok menipis'
+        : 'Stok aman';
 
     final statusColor = krisis
         ? Colors.red
         : menipis
-            ? warning
-            : safe;
+        ? warning
+        : safe;
 
     final statusBg = krisis
         ? const Color(0xFFFDE8E7)
         : menipis
-            ? warningBg
-            : safeBg;
+        ? warningBg
+        : safeBg;
 
-    
     // TARGET STOK AMAN = 2 KALI BATAS MINIMUM
     final targetStokAman = minimum * 2;
 
     // MENGHITUNG PERSENTASE STOK
-    final ratio = targetStokAman <= 0
-        ? 0.0
-        : stok / targetStokAman;
+    final ratio = targetStokAman <= 0 ? 0.0 : stok / targetStokAman;
 
     final barValue = ratio.clamp(0.0, 1.0);
 
@@ -1352,9 +1292,7 @@ String _labelHargaBahan(String? satuan) {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFF0F3F0),
-        ),
+        border: Border.all(color: const Color(0xFFF0F3F0)),
         boxShadow: [
           BoxShadow(
             color: primary.withValues(alpha: 0.05),
@@ -1376,16 +1314,16 @@ String _labelHargaBahan(String? satuan) {
                   child: imagePath.isEmpty
                       ? _imageFallback()
                       : imagePath.startsWith('assets/')
-                          ? Image.asset(
-                              imagePath,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _imageFallback(),
-                            )
-                          : Image.file(
-                              File(imagePath),
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => _imageFallback(),
-                            ),
+                      ? Image.asset(
+                          imagePath,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _imageFallback(),
+                        )
+                      : Image.file(
+                          File(imagePath),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => _imageFallback(),
+                        ),
                 ),
               ),
 
@@ -1410,10 +1348,7 @@ String _labelHargaBahan(String? satuan) {
 
                     Text(
                       item['kategori']?.toString() ?? '',
-                      style: const TextStyle(
-                        color: muted,
-                        fontSize: 10,
-                      ),
+                      style: const TextStyle(color: muted, fontSize: 10),
                     ),
 
                     const SizedBox(height: 7),
@@ -1430,13 +1365,10 @@ String _labelHargaBahan(String? satuan) {
                                 fontSize: 11,
                               ),
                               children: [
-                                const TextSpan(
-                                  text: 'Stok: ',
-                                ),
+                                const TextSpan(text: 'Stok: '),
 
                                 TextSpan(
-                                  text:
-                                      '${_formatNumber(stok)} $satuan',
+                                  text: '${_formatNumber(stok)} $satuan',
                                   style: TextStyle(
                                     color: statusColor,
                                     fontWeight: FontWeight.w900,
@@ -1466,8 +1398,8 @@ String _labelHargaBahan(String? satuan) {
                                 krisis
                                     ? Icons.error_outline_rounded
                                     : menipis
-                                        ? Icons.warning_amber_rounded
-                                        : Icons.check_rounded,
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.check_rounded,
                                 size: 10,
                                 color: statusColor,
                               ),
@@ -1493,9 +1425,7 @@ String _labelHargaBahan(String? satuan) {
 
               PopupMenuButton<String>(
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(
-                  minWidth: 140,
-                ),
+                constraints: const BoxConstraints(minWidth: 140),
                 icon: const Icon(
                   Icons.more_vert_rounded,
                   color: Color(0xFF7B8981),
@@ -1520,11 +1450,7 @@ String _labelHargaBahan(String? satuan) {
                     value: 'edit',
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.edit_outlined,
-                          size: 18,
-                          color: primary,
-                        ),
+                        Icon(Icons.edit_outlined, size: 18, color: primary),
                         SizedBox(width: 9),
                         Text('Edit bahan'),
                       ],
@@ -1535,11 +1461,7 @@ String _labelHargaBahan(String? satuan) {
                     value: 'hapus',
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.delete_outline,
-                          size: 18,
-                          color: Colors.red,
-                        ),
+                        Icon(Icons.delete_outline, size: 18, color: Colors.red),
                         SizedBox(width: 9),
                         Text('Hapus bahan'),
                       ],
@@ -1567,16 +1489,15 @@ String _labelHargaBahan(String? satuan) {
           const SizedBox(height: 9),
 
           // INFORMASI HARGA, NILAI STOK, DAN WAKTU PEMBARUAN (seperti Owner)
-       Builder(
-  builder: (context) {
-    final hargaPerSatuan = (item['harga'] as num?) ?? 0;
-    final satuanNormal = satuan.trim().toLowerCase();
+          Builder(
+            builder: (context) {
+              final hargaPerSatuan = (item['harga'] as num?) ?? 0;
+              final satuanNormal = satuan.trim().toLowerCase();
 
               // Harga Gram dihitung berdasarkan satuan harga per 250 Gram.
               final nilaiStok = satuanNormal == 'gram'
                   ? (stok / 250) * hargaPerSatuan
                   : stok * hargaPerSatuan;
-
 
               switch (satuanNormal) {
                 case 'gram':
@@ -1624,15 +1545,19 @@ String _labelHargaBahan(String? satuan) {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.sell_outlined, size: 13, color: muted),
+                                  const Icon(
+                                    Icons.sell_outlined,
+                                    size: 13,
+                                    color: muted,
+                                  ),
                                   const SizedBox(width: 5),
-                                 Text(
-                                _labelHargaBahan(satuan),
-                                style: const TextStyle(
-                                  color: muted,
-                                  fontSize: 9,
-                                ),
-                              ),
+                                  Text(
+                                    _labelHargaBahan(satuan),
+                                    style: const TextStyle(
+                                      color: muted,
+                                      fontSize: 9,
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 3),
@@ -1654,7 +1579,11 @@ String _labelHargaBahan(String? satuan) {
                             children: [
                               Row(
                                 children: [
-                                  const Icon(Icons.account_balance_wallet_outlined, size: 13, color: muted),
+                                  const Icon(
+                                    Icons.account_balance_wallet_outlined,
+                                    size: 13,
+                                    color: muted,
+                                  ),
                                   const SizedBox(width: 5),
                                   const Text(
                                     'Nilai stok',
@@ -1679,7 +1608,11 @@ String _labelHargaBahan(String? satuan) {
                     const SizedBox(height: 7),
                     Row(
                       children: [
-                        const Icon(Icons.update_rounded, size: 12, color: muted),
+                        const Icon(
+                          Icons.update_rounded,
+                          size: 12,
+                          color: muted,
+                        ),
                         const SizedBox(width: 5),
                         Text(
                           'Diperbarui: ${_formatTanggalPembaruan(item)}',
@@ -1713,8 +1646,8 @@ String _labelHargaBahan(String? satuan) {
                       krisis
                           ? Colors.red
                           : menipis
-                              ? const Color(0xFFE98B12)
-                              : const Color(0xFF42B51D),
+                          ? const Color(0xFFE98B12)
+                          : const Color(0xFF42B51D),
                     ),
                   ),
                 ),
@@ -1740,22 +1673,14 @@ String _labelHargaBahan(String? satuan) {
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: () => _showTambahStokDialog(item),
-              icon: const Icon(
-                Icons.add_circle_outline_rounded,
-                size: 17,
-              ),
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
               label: const Text(
                 'Tambah Stok',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: primary,
-                side: const BorderSide(
-                  color: Color(0xFFD5E4D9),
-                ),
+                side: const BorderSide(color: Color(0xFFD5E4D9)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -1772,11 +1697,7 @@ String _labelHargaBahan(String? satuan) {
   Widget _imageFallback() {
     return Container(
       color: const Color(0xFFEAF2EC),
-      child: const Icon(
-        Icons.inventory_2_outlined,
-        color: primary,
-        size: 34,
-      ),
+      child: const Icon(Icons.inventory_2_outlined, color: primary, size: 34),
     );
   }
 
@@ -1789,8 +1710,8 @@ String _labelHargaBahan(String? satuan) {
     return value.toStringAsFixed(1).replaceAll('.', ',');
   }
 
-
-  // FORMAT HARGA DAN TANGGAL PEMBARUAN (mengikuti halaman Owner)
+  // FORMAT HARGA DAN TANGGAL PEMBARUAN
+  // Mengubah angka bulat menjadi format rupiah
   String _formatRupiah(num value) {
     final angka = value.round().toString();
     final buffer = StringBuffer();
@@ -1804,6 +1725,7 @@ String _labelHargaBahan(String? satuan) {
     return 'Rp${buffer.toString()}';
   }
 
+  // Mengambil tanggal pembaruan terakhir
   DateTime? _tanggalPembaruan(Map<String, dynamic> item) {
     final value = item['updatedAt'] ?? item['createdAt'];
     if (value == null) return null;
@@ -1816,6 +1738,7 @@ String _labelHargaBahan(String? satuan) {
     }
   }
 
+  // Mengubah waktu pembaruan menjadi tanggal dan jam
   String _formatTanggalPembaruan(Map<String, dynamic> item) {
     final tanggal = _tanggalPembaruan(item);
     if (tanggal == null) return 'Belum tersedia';
@@ -1832,10 +1755,7 @@ String _labelHargaBahan(String? satuan) {
   // TAMPILAN JIKA BAHAN TIDAK DITEMUKAN
   Widget _buildEmptyState() {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: 38,
-        horizontal: 20,
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 20),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
@@ -1843,11 +1763,7 @@ String _labelHargaBahan(String? satuan) {
       ),
       child: const Column(
         children: [
-          Icon(
-            Icons.inventory_2_outlined,
-            color: Color(0xFFB7C5BA),
-            size: 48,
-          ),
+          Icon(Icons.inventory_2_outlined, color: Color(0xFFB7C5BA), size: 48),
 
           SizedBox(height: 12),
 
@@ -1865,28 +1781,25 @@ String _labelHargaBahan(String? satuan) {
           Text(
             'Coba ubah kata kunci atau filter pencarian.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: muted,
-              fontSize: 11,
-            ),
+            style: TextStyle(color: muted, fontSize: 11),
           ),
         ],
       ),
     );
   }
 }
+
+// FORMULIR PENGISIAN TAMBAH atau EDIT BAHAN
 class FormBahanPage extends StatefulWidget {
   final Map<String, dynamic>? item;
 
-  const FormBahanPage({
-    super.key,
-    this.item,
-  });
+  const FormBahanPage({super.key, this.item});
 
   @override
   State<FormBahanPage> createState() => _FormBahanPageState();
 }
 
+// State formulir mengelola nilai input, gambar, kategori, dan validasi sebelum data dikirim
 class _FormBahanPageState extends State<FormBahanPage> {
   static const Color primary = Color(0xFF143C2D);
   static const Color background = Color(0xFFF4F8F5);
@@ -1932,7 +1845,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
 
   final ImagePicker _picker = ImagePicker();
 
-    Future<String> _simpanGambarPermanen(XFile gambar) async {
+  Future<String> _simpanGambarPermanen(XFile gambar) async {
     // Ambil direktori penyimpanan permanen aplikasi
     final directory = await getApplicationDocumentsDirectory();
 
@@ -1952,19 +1865,17 @@ class _FormBahanPageState extends State<FormBahanPage> {
     }
 
     // Buat nama file unik
-    final namaFile =
-        'bahan_${DateTime.now().microsecondsSinceEpoch}$extension';
+    final namaFile = 'bahan_${DateTime.now().microsecondsSinceEpoch}$extension';
 
     // Salin gambar dari cache ke penyimpanan permanen
-    final fileBaru = await File(gambar.path).copy(
-      '${folder.path}/$namaFile',
-    );
+    final fileBaru = await File(gambar.path).copy('${folder.path}/$namaFile');
 
     return fileBaru.path;
   }
 
   bool get isEdit => widget.item != null;
 
+  // Inisialisasi nilai awal formulir jika sedang mengedit bahan
   @override
   void initState() {
     super.initState();
@@ -1977,14 +1888,10 @@ class _FormBahanPageState extends State<FormBahanPage> {
 
     jumlahStok = (item?['stok'] as num?)?.toDouble() ?? 0;
 
-    stokController = TextEditingController(
-      text: _formatJumlah(jumlahStok),
-    );
+    stokController = TextEditingController(text: _formatJumlah(jumlahStok));
 
     hargaController = TextEditingController(
-      text: _formatRupiah(
-        (item?['harga'] as num?)?.toInt() ?? 0,
-      ),
+      text: _formatRupiah((item?['harga'] as num?)?.toInt() ?? 0),
     );
 
     // Inisialisasi batas minimum
@@ -2000,6 +1907,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
     }
   }
 
+  // Membersihkan agar tidak memakai memori setelah halaman ditutup
   @override
   void dispose() {
     namaController.dispose();
@@ -2016,6 +1924,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
     return value.toString().replaceAll('.', ',');
   }
 
+  // Mengubah format angka desimalmenjadi format rupiah
   String _formatRupiah(int value) {
     final angka = value.toString();
     final buffer = StringBuffer();
@@ -2036,6 +1945,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
     return int.tryParse(value.replaceAll('.', '').replaceAll(',', '')) ?? 0;
   }
 
+  // Memilih kategori bahan dari dropdown
   void _pilihKategori(String? value) {
     if (value == null) return;
 
@@ -2044,6 +1954,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
     });
   }
 
+  // Mengubah nilai stok pada formulir berdasarkan tombol tambah atau kurang.
   void _ubahStok(double perubahan) {
     setState(() {
       jumlahStok = (jumlahStok + perubahan).clamp(0, 999999).toDouble();
@@ -2054,6 +1965,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
     });
   }
 
+  // Membuat label untuk setiap input field dengan tanda bintang jika wajib diisi.
   Widget _label(String text, {bool required = true}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -2067,21 +1979,13 @@ class _FormBahanPageState extends State<FormBahanPage> {
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (required)
-            const Text(
-              ' *',
-              style: TextStyle(color: Colors.red),
-            ),
+          if (required) const Text(' *', style: TextStyle(color: Colors.red)),
         ],
       ),
     );
   }
 
-  InputDecoration _decoration({
-    String? hint,
-    Widget? prefix,
-    Widget? suffix,
-  }) {
+  InputDecoration _decoration({String? hint, Widget? prefix, Widget? suffix}) {
     return InputDecoration(
       hintText: hint,
       hintStyle: const TextStyle(color: muted, fontSize: 13),
@@ -2089,10 +1993,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
       suffixIcon: suffix,
       filled: true,
       fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 15,
-        vertical: 15,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: borderColor),
@@ -2107,6 +2008,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
       ),
     );
   }
+
   // MEMILIH GAMBAR DARI GALERI HP
   Future<void> _pilihGambar() async {
     final XFile? gambar = await _picker.pickImage(
@@ -2148,22 +2050,20 @@ class _FormBahanPageState extends State<FormBahanPage> {
                     width: double.infinity,
                   )
                 : gambarLama.isNotEmpty
-                    ? (gambarLama.startsWith('assets/')
-                        ? Image.asset(
-                            gambarLama,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            errorBuilder: (_, _, _) =>
-                                _placeholderGambar(),
-                          )
-                        : Image.file(
-                            File(gambarLama),
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            errorBuilder: (_, _, _) =>
-                                _placeholderGambar(),
-                          ))
-                    : _placeholderGambar(),
+                ? (gambarLama.startsWith('assets/')
+                      ? Image.asset(
+                          gambarLama,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          errorBuilder: (_, _, _) => _placeholderGambar(),
+                        )
+                      : Image.file(
+                          File(gambarLama),
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          errorBuilder: (_, _, _) => _placeholderGambar(),
+                        ))
+                : _placeholderGambar(),
           ),
         ),
         const SizedBox(height: 8),
@@ -2194,29 +2094,24 @@ class _FormBahanPageState extends State<FormBahanPage> {
     );
   }
 
+  // Placeholder jika belum ada gambar bahan yang dipilih atau disimpan.
   Widget _placeholderGambar() {
     return const Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.add_photo_alternate_outlined,
-            size: 42,
-            color: primary,
-          ),
+          Icon(Icons.add_photo_alternate_outlined, size: 42, color: primary),
           SizedBox(height: 8),
           Text(
             'Belum ada gambar bahan',
-            style: TextStyle(
-              color: muted,
-              fontSize: 12,
-            ),
+            style: TextStyle(color: muted, fontSize: 12),
           ),
         ],
       ),
     );
   }
-
+  
+  // Membangun input untuk memasukkan nama bahan dengan validasi agar tidak kosong.
   Widget _inputNama() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2247,42 +2142,41 @@ class _FormBahanPageState extends State<FormBahanPage> {
     );
   }
 
-    Widget _inputKategori() {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _label('Kategori'),
-          DropdownButtonFormField<String>(
-            initialValue: kategoriList.contains(kategoriTerpilih)
-                ? kategoriTerpilih
-                : null,
-            isExpanded: true,
-            decoration: _decoration(
-              hint: 'Pilih kategori bahan',
-              prefix: const Icon(
-                Icons.category_outlined,
-                color: primary,
-                size: 20,
-              ),
+  // Membangun input untuk memilih kategori bahan dari dropdown.
+  Widget _inputKategori() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _label('Kategori'),
+        DropdownButtonFormField<String>(
+          initialValue: kategoriList.contains(kategoriTerpilih)
+              ? kategoriTerpilih
+              : null,
+          isExpanded: true,
+          decoration: _decoration(
+            hint: 'Pilih kategori bahan',
+            prefix: const Icon(
+              Icons.category_outlined,
+              color: primary,
+              size: 20,
             ),
-            items: kategoriList.map((kategori) {
-              return DropdownMenuItem(
-                value: kategori,
-                child: Text(kategori),
-              );
-            }).toList(),
-            onChanged: _pilihKategori,
-            validator: (value) {
-              if (value == null) {
-                return 'Pilih kategori bahan';
-              }
-              return null;
-            },
           ),
-        ],
-      );
-    }
+          items: kategoriList.map((kategori) {
+            return DropdownMenuItem(value: kategori, child: Text(kategori));
+          }).toList(),
+          onChanged: _pilihKategori,
+          validator: (value) {
+            if (value == null) {
+              return 'Pilih kategori bahan';
+            }
+            return null;
+          },
+        ),
+      ],
+    );
+  }
 
+  // Membangun input untuk memasukkan jumlah stok bahan dengan tombol tambah dan kurang.
   Widget _inputStok() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2296,13 +2190,9 @@ class _FormBahanPageState extends State<FormBahanPage> {
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: _decoration(
-                  hint: '0',
-                ),
+                decoration: _decoration(hint: '0'),
                 onChanged: (value) {
-                  final parsed = double.tryParse(
-                    value.replaceAll(',', '.'),
-                  );
+                  final parsed = double.tryParse(value.replaceAll(',', '.'));
 
                   if (parsed != null && parsed >= 0) {
                     jumlahStok = parsed;
@@ -2321,10 +2211,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
               ),
             ),
             const SizedBox(width: 8),
-            _tombolStok(
-              icon: Icons.remove,
-              onTap: () => _ubahStok(-1),
-            ),
+            _tombolStok(icon: Icons.remove, onTap: () => _ubahStok(-1)),
             const SizedBox(width: 6),
             _tombolStok(
               icon: Icons.add,
@@ -2337,6 +2224,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
     );
   }
 
+  // Tombol untuk menambah atau mengurangi stok dengan ikon dan warna yang sesuai.
   Widget _tombolStok({
     required IconData icon,
     required VoidCallback onTap,
@@ -2351,15 +2239,13 @@ class _FormBahanPageState extends State<FormBahanPage> {
         child: SizedBox(
           width: 43,
           height: 53,
-          child: Icon(
-            icon,
-            color: filled ? Colors.white : primary,
-          ),
+          child: Icon(icon, color: filled ? Colors.white : primary),
         ),
       ),
     );
   }
 
+  // Membangun input untuk memilih satuan bahan dari dropdown.
   Widget _inputSatuan() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2379,10 +2265,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
             ),
           ),
           items: satuanList.map((satuan) {
-            return DropdownMenuItem(
-              value: satuan,
-              child: Text(satuan),
-            );
+            return DropdownMenuItem(value: satuan, child: Text(satuan));
           }).toList(),
           onChanged: (value) {
             setState(() => satuanTerpilih = value);
@@ -2396,6 +2279,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
     );
   }
 
+  // Membangun input untuk memasukkan batas minimum stok bahan dengan validasi agar lebih dari 0.
   Widget _inputMinimum() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2403,9 +2287,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
         _label('Batas Minimum Stok'),
         TextFormField(
           controller: minimumController,
-          keyboardType: const TextInputType.numberWithOptions(
-            decimal: true,
-          ),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: _decoration(
             hint: 'Masukkan batas minimum stok',
             prefix: const Icon(
@@ -2415,14 +2297,11 @@ class _FormBahanPageState extends State<FormBahanPage> {
             ),
           ),
           onChanged: (value) {
-            minimumStok =
-                double.tryParse(value.replaceAll(',', '.')) ?? 0;
+            minimumStok = double.tryParse(value.replaceAll(',', '.')) ?? 0;
             setState(() {});
           },
           validator: (value) {
-            final minimum = double.tryParse(
-              (value ?? '').replaceAll(',', '.'),
-            );
+            final minimum = double.tryParse((value ?? '').replaceAll(',', '.'));
 
             if (minimum == null || minimum <= 0) {
               return 'Masukkan batas minimum lebih dari 0';
@@ -2449,6 +2328,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
     );
   }
 
+  // Membangun input untuk memasukkan harga per satuan bahan dengan format rupiah dan validasi agar tidak kosong.
   Widget _inputHarga() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2489,20 +2369,17 @@ class _FormBahanPageState extends State<FormBahanPage> {
     );
   }
 
-    Future<void> _simpanBahan() async {
-
+  // simpan bahan
+  Future<void> _simpanBahan() async {
     if (!_formKey.currentState!.validate()) return;
 
     try {
-      final stok = double.parse(
-        stokController.text.replaceAll(',', '.'),
-      );
+      final stok = double.parse(stokController.text.replaceAll(',', '.'));
 
       final harga = _parseRupiah(hargaController.text);
 
       // Gunakan gambar lama jika tidak memilih gambar baru
-      String gambarPath =
-          widget.item?['gambar']?.toString() ?? '';
+      String gambarPath = widget.item?['gambar']?.toString() ?? '';
 
       // Jika memilih gambar baru, salin ke penyimpanan permanen
       if (gambarTerpilih != null) {
@@ -2570,11 +2447,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
               ),
               child: const Row(
                 children: [
-                  Icon(
-                    Icons.inventory_2_rounded,
-                    color: primary,
-                    size: 32,
-                  ),
+                  Icon(Icons.inventory_2_rounded, color: primary, size: 32),
                   SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -2656,6 +2529,7 @@ class _FormBahanPageState extends State<FormBahanPage> {
   }
 }
 
+// Formatter untuk mengubah input angka menjadi format rupiah secara real-time.
 class _RupiahInputFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -2678,12 +2552,11 @@ class _RupiahInputFormatter extends TextInputFormatter {
 
     return TextEditingValue(
       text: formatted,
-      selection: TextSelection.collapsed(
-        offset: formatted.length,
-      ),
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 
+  // Mengubah angka bulat menjadi format rupiah dengan titik sebagai pemisah ribuan
   String _format(int value) {
     final angka = value.toString();
     final buffer = StringBuffer();
@@ -2701,6 +2574,7 @@ class _RupiahInputFormatter extends TextInputFormatter {
   }
 }
 
+// Halaman untuk menampilkan semua bahan yang perlu perhatian, dengan filter kategori.
 class _SemuaBahanPerhatianAdminPage extends StatefulWidget {
   const _SemuaBahanPerhatianAdminPage({
     required this.bahan,
@@ -2724,26 +2598,29 @@ class _SemuaBahanPerhatianAdminPageState
 
   String _selectedCategory = 'Semua';
 
+  // Mengambil kategori yang tersedia untuk filter pada halaman daftar perhatian.
   List<String> get _categories {
-    final categories = widget.bahan
-        .map((item) =>
-            (item['kategoriUtama'] ?? item['kategori'] ?? '')
-                .toString()
-                .trim())
-        .where((category) => category.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final categories =
+        widget.bahan
+            .map(
+              (item) => (item['kategoriUtama'] ?? item['kategori'] ?? '')
+                  .toString()
+                  .trim(),
+            )
+            .where((category) => category.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
     return ['Semua', ...categories];
   }
 
+  // Menghasilkan daftar bahan sesuai pencarian dan filter yang sedang aktif.
   List<Map<String, dynamic>> get _filteredBahan {
     if (_selectedCategory == 'Semua') return widget.bahan;
     return widget.bahan.where((item) {
-      final category =
-          (item['kategoriUtama'] ?? item['kategori'] ?? '')
-              .toString()
-              .trim();
+      final category = (item['kategoriUtama'] ?? item['kategori'] ?? '')
+          .toString()
+          .trim();
       return category == _selectedCategory;
     }).toList();
   }
@@ -2788,9 +2665,7 @@ class _SemuaBahanPerhatianAdminPageState
                         (category) => DropdownMenuItem<String>(
                           value: category,
                           child: Text(
-                            category == 'Semua'
-                                ? 'Semua Kategori'
-                                : category,
+                            category == 'Semua' ? 'Semua Kategori' : category,
                             style: const TextStyle(
                               color: primary,
                               fontSize: 13,
@@ -2823,8 +2698,7 @@ class _SemuaBahanPerhatianAdminPageState
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) =>
                         widget.itemBuilder(context, filtered[index]),
                   ),
